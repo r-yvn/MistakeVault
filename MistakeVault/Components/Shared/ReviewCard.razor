@@ -10,9 +10,9 @@
         <div class="face-label">Question</div>
         <h2 class="question">@M.QuestionText</h2>
 
-        @if (!string.IsNullOrEmpty(M.PhotoDataUrl))
+        @if (!string.IsNullOrEmpty(M.PhotoUrl))
         {
-            <img class="photo" src="@M.PhotoDataUrl" alt="Photo of the question" />
+            <img class="photo" src="@M.PhotoUrl" alt="Photo of the question" />
         }
 
         <p class="muted">Solve it on your own first, then flip the card to check your stored answer.</p>
