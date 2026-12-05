@@ -110,11 +110,12 @@ else
             @if (selected is int sid && snap.TopicById.TryGetValue(sid, out var st))
             {
                 var stMistakes = mistakes.Where(m => m.TopicId == sid).ToList();
+                var prereqIds = st.Prerequisites.Select(p => p.PrerequisiteTopicId).ToList();
                 <section class="card">
                     <h2>@st.Name</h2>
                     <p>
                         Needs first:
-                        @(st.PrerequisiteIds.Count == 0 ? "nothing, this is a foundation topic" : string.Join(", ", st.PrerequisiteIds.Select(snap.TopicName)))
+                        @(prereqIds.Count == 0 ? "nothing, this is a foundation topic" : string.Join(", ", prereqIds.Select(snap.TopicName)))
                     </p>
                     <p>
                         Mastery <strong>@Math.Round(Analytics.TopicMastery(stMistakes))%</strong>,
@@ -335,8 +336,7 @@ else
         mistakes = snap.Mistakes.Where(m => m.CourseId == courseId).ToList();
         if (topics.Count == 0) return;
 
-        var byId = snap.TopicById;
-        var levels = topics.GroupBy(t => Analytics.Depth(t.Id, byId)).OrderBy(g => g.Key).ToList();
+        var levels = topics.GroupBy(t => Analytics.Depth(t.Id, snap)).OrderBy(g => g.Key).ToList();
         foreach (var g in levels)
         {
             var row = 0;
@@ -349,20 +349,25 @@ else
         width = (levels.Max(g => g.Key) + 1) * ColW - (ColW - NodeW) + 32;
         height = levels.Max(g => g.Count()) * RowH + 8;
 
-        edges = topics.SelectMany(t => t.PrerequisiteIds.Where(pos.ContainsKey).Select(p => (From: p, To: t.Id))).ToList();
+        edges = topics
+            .SelectMany(t => t.Prerequisites
+                .Select(p => p.PrerequisiteTopicId)
+                .Where(pos.ContainsKey)
+                .Select(p => (From: p, To: t.Id)))
+            .ToList();
 
         roots = Analytics.RootCauses(mistakes, snap);
         root = roots.FirstOrDefault();
 
         foreach (var t in mistakes.Where(m => !m.IsMastered).Select(m => m.TopicId).Distinct())
         {
-            var chain = Analytics.Chain(t, byId);
+            var chain = Analytics.Chain(t, snap);
             var ordered = new[] { snap.TopicName(t) }.Concat(
-                chain.Where(id => id != t).OrderByDescending(id => Analytics.Depth(id, byId)).Select(snap.TopicName));
+                chain.Where(id => id != t).OrderByDescending(id => Analytics.Depth(id, snap)).Select(snap.TopicName));
             traces.Add(string.Join(" \u2192 ", ordered));
 
             if (root is not null && chain.Contains(root.Topic.Id))
-                foreach (var x in chain.Where(x => Analytics.Chain(x, byId).Contains(root.Topic.Id)))
+                foreach (var x in chain.Where(x => Analytics.Chain(x, snap).Contains(root.Topic.Id)))
                     pathNodes.Add(x);
         }
     }
