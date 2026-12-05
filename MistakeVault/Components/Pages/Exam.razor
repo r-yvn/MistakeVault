@@ -1,0 +1,209 @@
+@page "/exam"
+@inherits DataPage
+
+<PageTitle>Exam Mode - Mistake Vault</PageTitle>
+<h1>Exam Mode</h1>
+
+@if (snap is null)
+{
+    <p class="muted">Loading...</p>
+}
+else if (inSession)
+{
+    @if (sIndex >= sessionQueue.Count)
+    {
+        <section class="card empty">
+            <h2>Study session done</h2>
+            <p>You got <strong>@sRight of @sessionQueue.Count</strong> right.</p>
+            <button type="button" class="btn primary" @onclick="EndSession">Back to Exam Mode</button>
+        </section>
+    }
+    else
+    {
+        var m = sessionQueue[sIndex];
+        <p class="muted">Card @(sIndex + 1) of @sessionQueue.Count, highest-risk topics first</p>
+        <div class="meter wide"><div class="meter-fill ok" style="width:@Fmt.Num(100.0 * sIndex / sessionQueue.Count)%"></div></div>
+        <ReviewCard @key="m.Id" M="m" CourseName="@snap.CourseName(m.CourseId)" TopicName="@snap.TopicName(m.TopicId)"
+                    RightHint="practice only" WrongHint="back tomorrow" OnAnswered="SessionAnswered" />
+    }
+}
+else if (snap.Courses.Count == 0)
+{
+    <section class="card empty">
+        <h2>No courses yet</h2>
+        <p>Log a mistake first, then come back to build a pre-exam study list.</p>
+    </section>
+}
+else
+{
+    <section class="card">
+        <h2>1. Pick the exam's course and topics</h2>
+        <div class="grid2">
+            <label class="f">Course
+                <select @bind="courseId" @bind:after="OnCourseChanged">
+                    @foreach (var c in snap.Courses) { <option value="@c.Id">@c.Name</option> }
+                </select>
+            </label>
+        </div>
+        @if (courseTopics.Count == 0)
+        {
+            <p class="muted">This course has no topics yet.</p>
+        }
+        else
+        {
+            <div class="checks">
+                @foreach (var t in courseTopics)
+                {
+                    var id = t.Id;
+                    <label class="check">
+                        <input type="checkbox" checked="@selectedTopics.Contains(id)" @onchange="e => Toggle(id, (bool)(e.Value ?? false))" />
+                        @t.Name
+                    </label>
+                }
+            </div>
+            <div class="row">
+                <button type="button" class="btn small" @onclick="SelectAll">Select all</button>
+                <button type="button" class="btn small" @onclick="ClearAll">Clear</button>
+            </div>
+        }
+    </section>
+
+    @if (ranked.Count > 0)
+    {
+        <section class="card">
+            <div class="row between">
+                <div>
+                    <h2>2. Risk ranking</h2>
+                    <p class="muted">Risk = (100 - mastery) + 4 per failed review (max 20) + 5 per shaky prerequisite (max 15).</p>
+                </div>
+                <button type="button" class="btn primary" disabled="@(queue.Count == 0)" @onclick="StartSession">Start study session (@queue.Count)</button>
+            </div>
+            <div class="table-scroll">
+                <table class="table">
+                    <thead><tr><th>Topic</th><th>Risk</th><th>Mastery</th><th>Unresolved</th><th>Failed reviews</th><th>Shaky prerequisites</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in ranked)
+                    {
+                        <tr>
+                            <td><strong>@r.Topic.Name</strong></td>
+                            <td><span class="risk @RiskClass(r.Risk)">@Math.Round(r.Risk)</span></td>
+                            <td><div class="meter"><div class="meter-fill @Fmt.MasteryClass(r.Mastery)" style="width:@Fmt.Num(r.Mastery)%"></div></div> @Math.Round(r.Mastery)%</td>
+                            <td>@r.OpenMistakes of @r.TotalMistakes</td>
+                            <td>@r.FailedReviews</td>
+                            <td>@(r.WeakPrereqs.Count == 0 ? "-" : string.Join(", ", r.WeakPrereqs.Select(p => p.Name)))</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>3. Focused study queue</h2>
+            @if (queue.Count == 0)
+            {
+                <p>No unresolved mistakes in these topics. Nothing to study here.</p>
+            }
+            else
+            {
+                <p class="muted">Your stored mistakes, highest-risk topic first.</p>
+                <ol class="queue">
+                    @foreach (var m in queue)
+                    {
+                        <li><span class="chip plain">@snap.TopicName(m.TopicId)</span> <span class="chip @m.ErrorType.Css()">@m.ErrorType.Label()</span> @m.QuestionText</li>
+                    }
+                </ol>
+            }
+        </section>
+    }
+    else if (courseTopics.Count > 0)
+    {
+        <section class="card empty"><p>Check the topics your exam covers to see your risk ranking.</p></section>
+    }
+}
+
+@code {
+    // Do not rebuild the queue while a study session is running.
+    protected override bool ReloadOnChange => !inSession;
+
+    private int courseId;
+    private readonly HashSet<int> selectedTopics = [];
+    private List<Topic> courseTopics = [];
+    private List<TopicRisk> ranked = [];
+    private List<Mistake> queue = [];
+
+    private bool inSession;
+    private List<Mistake> sessionQueue = [];
+    private int sIndex, sRight;
+
+    protected override Task OnLoadedAsync()
+    {
+        if (!snap!.Courses.Any(c => c.Id == courseId))
+        {
+            courseId = snap.Courses.FirstOrDefault()?.Id ?? 0;
+            selectedTopics.Clear();
+        }
+        Refresh();
+        return Task.CompletedTask;
+    }
+
+    private void Refresh()
+    {
+        courseTopics = snap!.Topics.Where(t => t.CourseId == courseId).OrderBy(t => t.Name).ToList();
+        selectedTopics.IntersectWith(courseTopics.Select(t => t.Id));
+        ranked = Analytics.Rank(selectedTopics, snap);
+        var order = ranked.Select((r, i) => (r.Topic.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        queue = snap.Mistakes
+            .Where(m => !m.IsMastered && order.ContainsKey(m.TopicId))
+            .OrderBy(m => order[m.TopicId]).ThenBy(m => m.Stage).ThenBy(m => m.Id)
+            .ToList();
+    }
+
+    private void OnCourseChanged()
+    {
+        selectedTopics.Clear();
+        Refresh();
+    }
+
+    private void Toggle(int id, bool on)
+    {
+        if (on) selectedTopics.Add(id); else selectedTopics.Remove(id);
+        Refresh();
+    }
+
+    private void SelectAll()
+    {
+        foreach (var t in courseTopics) selectedTopics.Add(t.Id);
+        Refresh();
+    }
+
+    private void ClearAll()
+    {
+        selectedTopics.Clear();
+        Refresh();
+    }
+
+    private static string RiskClass(double risk) => risk >= 60 ? "high" : risk >= 30 ? "mid" : "low";
+
+    private void StartSession()
+    {
+        sessionQueue = queue.ToList();
+        sIndex = 0;
+        sRight = 0;
+        inSession = true;
+    }
+
+    private async Task SessionAnswered(bool correct)
+    {
+        // Practice only: a right answer is logged but does not move the card up the ladder.
+        await Vault.SubmitReviewAsync(sessionQueue[sIndex], correct, advance: false);
+        if (correct) sRight++;
+        sIndex++;
+    }
+
+    private async Task EndSession()
+    {
+        inSession = false;
+        await ReloadAsync();
+    }
+}
