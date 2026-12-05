@@ -1,0 +1,118 @@
+@page "/mistakes"
+@inherits DataPage
+@inject UiState Ui
+
+<PageTitle>Your Mistakes - Mistake Vault</PageTitle>
+<div class="row between">
+    <h1>Your Mistakes</h1>
+    <button type="button" class="btn primary" @onclick="() => Ui.RequestAdd()">+ Add Mistake</button>
+</div>
+
+@if (snap is null)
+{
+    <p class="muted">Loading...</p>
+}
+else if (snap.Mistakes.Count == 0)
+{
+    <section class="card empty">
+        <h2>Nothing here yet</h2>
+        <p>After you get a graded quiz back, log the questions you missed.</p>
+        <button type="button" class="btn primary" @onclick="() => Ui.RequestAdd()">+ Add Mistake</button>
+    </section>
+}
+else
+{
+    <section class="card filters">
+        <label class="f grow">Search
+            <input type="text" @bind="search" @bind:event="oninput" placeholder="Search question, answer, topic or note" />
+        </label>
+        <label class="f">Course
+            <select @bind="courseId">
+                <option value="0">All courses</option>
+                @foreach (var c in snap.Courses) { <option value="@c.Id">@c.Name</option> }
+            </select>
+        </label>
+        <label class="f">Error type
+            <select @bind="errorFilter">
+                <option value="">All types</option>
+                @foreach (var t in Enum.GetValues<ErrorType>()) { <option value="@t">@t.Label()</option> }
+            </select>
+        </label>
+        <label class="f">Status
+            <select @bind="statusFilter">
+                <option value="">All</option>
+                <option value="due">Due today</option>
+                <option value="open">Still learning</option>
+                <option value="mastered">Mastered</option>
+            </select>
+        </label>
+    </section>
+
+    var rows = Filtered();
+    <section class="card">
+        <p class="muted">@rows.Count of @snap.Mistakes.Count mistakes. Select a row to see the full card or edit it.</p>
+        @if (rows.Count == 0)
+        {
+            <p>No mistakes match your search and filters.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table clickable">
+                    <thead>
+                        <tr><th>Course</th><th>Topic</th><th>Question</th><th>Error type</th><th>Status</th><th>Next review</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var m in rows)
+                    {
+                        var mistake = m;
+                        <tr tabindex="0" @onclick="() => Ui.RequestEdit(mistake)" @onkeydown="e => OnKey(e, mistake)">
+                            <td>@snap.CourseName(m.CourseId)</td>
+                            <td>@snap.TopicName(m.TopicId)</td>
+                            <td class="clip">@m.QuestionText</td>
+                            <td><span class="chip @m.ErrorType.Css()">@m.ErrorType.Label()</span></td>
+                            <td><span class="status @(m.IsMastered ? "mastered" : "")">@m.StatusText</span></td>
+                            <td>@(m.NextReviewDate is { } d ? (d <= today ? "Due today" : d.ToString("MMM d")) : "-")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private string search = "", errorFilter = "", statusFilter = "";
+    private int courseId;
+    private readonly DateOnly today = Clock.Today;
+
+    private List<Mistake> Filtered()
+    {
+        var q = search.Trim();
+        ErrorType? et = Enum.TryParse<ErrorType>(errorFilter, out var parsed) ? parsed : null;
+
+        return snap!.Mistakes
+            .Where(m => courseId == 0 || m.CourseId == courseId)
+            .Where(m => et is null || m.ErrorType == et)
+            .Where(m => statusFilter switch
+            {
+                "due" => m.NextReviewDate is { } d && d <= today,
+                "open" => !m.IsMastered,
+                "mastered" => m.IsMastered,
+                _ => true
+            })
+            .Where(m => q.Length == 0
+                || m.QuestionText.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || m.CorrectAnswer.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (m.Note?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                || snap.TopicName(m.TopicId).Contains(q, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(m => m.CreatedAt)
+            .ToList();
+    }
+
+    private void OnKey(KeyboardEventArgs e, Mistake m)
+    {
+        if (e.Key is "Enter" or " ") Ui.RequestEdit(m);
+    }
+}
