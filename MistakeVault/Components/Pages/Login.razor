@@ -1,0 +1,51 @@
+@page "/login"
+@layout AuthLayout
+@inject AuthState Auth
+@inject NavigationManager Nav
+
+<PageTitle>Login - Mistake Vault</PageTitle>
+
+<div class="auth auth-login">
+    <section class="auth-art-side">
+        <div class="auth-logo">
+            <img src="images/app_logo_black.png" alt="Mistake Vault logo" />
+        </div>
+        <img src="images/log_in.png" alt="Mistake Vault login image" />
+    </section>
+
+    <section class="auth-panel purple">
+        <form class="auth-card" @onsubmit="Submit" @onsubmit:preventDefault>
+            <h1 class="auth-title amber">Welcome back!</h1>
+            <p class="auth-sub light">Let's Login to Your Account</p>
+
+            <label class="field light">
+                <span>Username</span>
+                <input type="text" @bind="username" @bind:event="oninput" autocomplete="username" />
+            </label>
+            <label class="field light">
+                <span>Password</span>
+                <input type="password" @bind="password" @bind:event="oninput" autocomplete="current-password" />
+            </label>
+
+            @if (error is not null) { <p class="auth-error" role="alert">@error</p> }
+
+            <button type="submit" class="auth-btn amber" disabled="@busy">Login</button>
+            <p class="auth-foot light">Don't have an account? <a href="signup">Sign Up now</a></p>
+        </form>
+    </section>
+</div>
+
+@code {
+    private string username = "", password = "";
+    private string? error;
+    private bool busy;
+
+    private async Task Submit()
+    {
+        if (busy) return;
+        busy = true;
+        error = await Auth.LoginAsync(username, password);
+        busy = false;
+        if (error is null) Nav.NavigateTo("");
+    }
+}
