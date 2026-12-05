@@ -1,4 +1,5 @@
 using MistakeVault.Models.Entities;
+using MistakeVault.Models.Extensions;
 
 namespace MistakeVault.Services;
 

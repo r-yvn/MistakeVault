@@ -1,5 +1,4 @@
-namespace MistakeVault.Helpers;
-
+namespace MistakeVault.Extensions;
 public static class Clock
 {
     public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
