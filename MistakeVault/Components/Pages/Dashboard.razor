@@ -1,0 +1,134 @@
+@page "/dashboard"
+@inherits DataPage
+
+<PageTitle>Dashboard - Mistake Vault</PageTitle>
+<h1>Dashboard</h1>
+
+@if (snap is null)
+{
+    <p class="muted">Loading...</p>
+}
+else
+{
+    @if (root is not null)
+    {
+        <section class="banner">
+            <div>
+                <h2>Root cause found</h2>
+                <p>Your mistakes in <strong>@root.ChainCount topics</strong> trace back to <strong>@root.Topic.Name</strong>. Review this first.</p>
+            </div>
+            <a class="btn accent" href="map?course=@root.Topic.CourseId">View on Concept Map</a>
+        </section>
+    }
+
+    <section class="card filters">
+        <label class="f">Course
+            <select @bind="courseId" @bind:after="Recalc">
+                <option value="0">All courses</option>
+                @foreach (var c in snap.Courses) { <option value="@c.Id">@c.Name</option> }
+            </select>
+        </label>
+        <label class="f">From <input type="date" @bind="from" @bind:after="Recalc" /></label>
+        <label class="f">To <input type="date" @bind="to" @bind:after="Recalc" /></label>
+    </section>
+
+    @if (filtered.Count == 0)
+    {
+        <section class="card empty">
+            <h2>No mistakes to analyze yet</h2>
+            <p>Log some mistakes, or widen the course and date filters.</p>
+        </section>
+    }
+    else
+    {
+        <section class="stats">
+            <div class="stat"><div class="stat-num">@filtered.Count</div><div class="stat-label">mistakes logged</div></div>
+            <div class="stat"><div class="stat-num">@unresolved</div><div class="stat-label">still unresolved</div></div>
+            <div class="stat"><div class="stat-num">@dueToday</div><div class="stat-label">due for review today</div></div>
+        </section>
+
+        <section class="card">
+            <h2>What your mistakes say</h2>
+            <ul class="insights">
+                @foreach (var i in insights) { <li>@i</li> }
+            </ul>
+        </section>
+
+        <div class="two-col">
+            <section class="card">
+                <h2>Error pattern breakdown</h2>
+                <BarList Items="byType" />
+            </section>
+            <section class="card">
+                <h2>Where you lose points</h2>
+                <BarList Items="byTopic" />
+            </section>
+        </div>
+
+        <section class="card">
+            <h2>Topic weak spots</h2>
+            <p class="muted">Lowest mastery first, then most unresolved mistakes.</p>
+            @if (weak.Count == 0)
+            {
+                <p>Every topic in view is mastered.</p>
+            }
+            else
+            {
+                <div class="table-scroll">
+                    <table class="table">
+                        <thead><tr><th>Topic</th><th>Course</th><th>Mastery</th><th>Unresolved</th><th>Failed reviews</th></tr></thead>
+                        <tbody>
+                        @foreach (var r in weak)
+                        {
+                            <tr>
+                                <td><strong>@r.Topic.Name</strong></td>
+                                <td>@snap.CourseName(r.Topic.CourseId)</td>
+                                <td><div class="meter"><div class="meter-fill @Fmt.MasteryClass(r.Mastery)" style="width:@Fmt.Num(r.Mastery)%"></div></div> @Math.Round(r.Mastery)%</td>
+                                <td>@r.OpenMistakes</td>
+                                <td>@r.FailedReviews</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    private int courseId;
+    private DateOnly? from, to;
+
+    private List<Mistake> filtered = [];
+    private List<Slice> byType = [], byTopic = [];
+    private List<string> insights = [];
+    private List<TopicRisk> weak = [];
+    private RootCause? root;
+    private int unresolved, dueToday;
+
+    protected override Task OnLoadedAsync()
+    {
+        Recalc();
+        return Task.CompletedTask;
+    }
+
+    private void Recalc()
+    {
+        if (snap is null) return;
+        filtered = Analytics.Apply(snap.Mistakes, new MistakeFilter(courseId, from, to));
+
+        byType = Analytics.ByErrorType(filtered);
+        byTopic = Analytics.ByTopic(filtered, snap);
+        insights = Analytics.Insights(filtered);
+        root = Analytics.RootCauses(filtered, snap).FirstOrDefault();
+        weak = Analytics.Rank(filtered.Select(m => m.TopicId), snap)
+            .Where(r => r.OpenMistakes > 0)
+            .OrderBy(r => r.Mastery).ThenByDescending(r => r.OpenMistakes)
+            .Take(6).ToList();
+
+        var today = Clock.Today;
+        unresolved = filtered.Count(m => !m.IsMastered);
+        dueToday = filtered.Count(m => m.NextReviewDate is { } d && d <= today);
+    }
+}
