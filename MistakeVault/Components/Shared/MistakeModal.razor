@@ -1,0 +1,286 @@
+@implements IDisposable
+@inject UiState Ui
+@inject VaultService Vault
+
+@if (visible && snap is not null)
+{
+    <div class="modal-backdrop" @onclick="Close"></div>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mm-title">
+        <div class="modal-head">
+            <h2 id="mm-title">@(editing is null ? "Add Mistake" : "Mistake details")</h2>
+            <button type="button" class="icon-btn" aria-label="Close" @onclick="Close">&times;</button>
+        </div>
+
+        <div class="modal-body">
+            @if (editing is not null)
+            {
+                <p class="status-line">
+                    <strong>@editing.StatusText</strong>
+                    · Next review: @(editing.NextReviewDate is { } nr ? nr.ToString("ddd, MMM d") : "none")
+                    · Reviewed @editing.ReviewCount @(editing.ReviewCount == 1 ? "time" : "times"), got it wrong @editing.FailedReviewCount
+                </p>
+            }
+
+            <div class="grid2">
+                <label class="f">Course *
+                    <select @bind="courseId" @bind:after="OnCourseChanged">
+                        <option value="0">Choose a course...</option>
+                        @foreach (var c in snap.Courses) { <option value="@c.Id">@c.Name</option> }
+                        <option value="@NewId">+ New Course</option>
+                    </select>
+                </label>
+                <label class="f">Topic *
+                    <select @bind="topicId" disabled="@(courseId == NewId)">
+                        <option value="0">Choose a topic...</option>
+                        @foreach (var t in snap.Topics.Where(t => t.CourseId == courseId)) { <option value="@t.Id">@t.Name</option> }
+                        <option value="@NewId">+ New Topic</option>
+                    </select>
+                </label>
+            </div>
+
+            @if (courseId == NewId || topicId == NewId)
+            {
+                <div class="grid2">
+                    @if (courseId == NewId)
+                    {
+                        <label class="f">New course name
+                            <input type="text" @bind="newCourse" @bind:event="oninput" placeholder="e.g. Calculus" />
+                        </label>
+                    }
+                    <label class="f">New topic name
+                        <input type="text" @bind="newTopic" @bind:event="oninput" placeholder="e.g. Chain Rule" />
+                    </label>
+                </div>
+            }
+
+            <fieldset class="f">
+                <legend>Error type *</legend>
+                <div class="pills">
+                    @foreach (var t in Enum.GetValues<ErrorType>())
+                    {
+                        var type = t;
+                        <button type="button" class="pill @type.Css() @(errorType == type ? "selected" : "")" @onclick="() => errorType = type">@type.Label()</button>
+                    }
+                </div>
+            </fieldset>
+
+            <label class="f">Mistake / Question *
+                <textarea rows="3" @bind="question" @bind:event="oninput" placeholder="Type the question exactly as it was asked. This is the front of your review card."></textarea>
+            </label>
+            <label class="f">Correct Answer / Solution *
+                <textarea rows="3" @bind="answer" @bind:event="oninput" placeholder="Type the correct answer or worked solution. This is the back of your review card."></textarea>
+            </label>
+
+            <button type="button" class="link-btn" @onclick="() => showMore = !showMore">More details @(showMore ? "-" : "+")</button>
+            @if (showMore)
+            {
+                <div class="more">
+                    <label class="f">Personal note
+                        <textarea rows="2" @bind="note" @bind:event="oninput"></textarea>
+                    </label>
+                    <fieldset class="f">
+                        <legend>Source</legend>
+                        <div class="pills">
+                            @foreach (var s in Enum.GetValues<MistakeSource>())
+                            {
+                                var src = s;
+                                <button type="button" class="pill neutral @(source == src ? "selected" : "")" @onclick="() => source = source == src ? null : src">@src.Label()</button>
+                            }
+                        </div>
+                    </fieldset>
+                    <label class="f">Photo
+                        <InputFile @key="fileKey" OnChange="OnPhoto" accept="image/*" />
+                    </label>
+                    @if (photo is not null)
+                    {
+                        <img class="photo" src="@photo" alt="Attached photo" />
+                        <button type="button" class="link-btn" @onclick="RemovePhoto">Remove photo</button>
+                    }
+                </div>
+            }
+
+            @if (error is not null) { <p class="error" role="alert">@error</p> }
+        </div>
+
+        <div class="modal-foot">
+            @if (editing is not null)
+            {
+                @if (confirmDelete)
+                {
+                    <span class="muted">Delete this mistake?</span>
+                    <button type="button" class="btn small bad" @onclick="Delete">Yes, delete</button>
+                    <button type="button" class="btn small" @onclick="() => confirmDelete = false">Cancel</button>
+                }
+                else
+                {
+                    <button type="button" class="btn small ghost-bad" @onclick="() => confirmDelete = true">Delete</button>
+                    @if (editing.IsMastered)
+                    {
+                        <button type="button" class="btn small" @onclick="Reopen">Send back to review</button>
+                    }
+                }
+            }
+            <span class="spacer"></span>
+            <button type="button" class="btn" @onclick="Close">Cancel</button>
+            <button type="button" class="btn primary" disabled="@busy" @onclick="Save">@(editing is null ? "Save Mistake" : "Save changes")</button>
+        </div>
+    </div>
+}
+
+@code {
+    private const int NewId = -1;
+    private const long MaxPhotoBytes = 2_000_000;
+
+    private bool visible, busy, showMore, confirmDelete;
+    private VaultSnapshot? snap;
+    private Mistake? editing;
+
+    private int courseId, topicId, fileKey;
+    private string newCourse = "", newTopic = "";
+    private ErrorType? errorType;
+    private MistakeSource? source;
+    private string question = "", answer = "", note = "";
+    private string? photo, error;
+
+    protected override void OnInitialized()
+    {
+        Ui.AddRequested += OnAdd;
+        Ui.EditRequested += OnEdit;
+    }
+
+    private void OnAdd() => _ = InvokeAsync(() => OpenAsync(null));
+    private void OnEdit(Mistake m) => _ = InvokeAsync(() => OpenAsync(m));
+
+    private async Task OpenAsync(Mistake? m)
+    {
+        snap = await Vault.GetSnapshotAsync();
+        editing = m;
+        error = null;
+        confirmDelete = false;
+        busy = false;
+        fileKey++;
+        newCourse = newTopic = "";
+
+        if (m is null)
+        {
+            courseId = snap.Courses.Count switch { 0 => NewId, 1 => snap.Courses[0].Id, _ => 0 };
+            topicId = courseId == NewId ? NewId : 0;
+            errorType = null;
+            source = null;
+            question = answer = note = "";
+            photo = null;
+            showMore = false;
+        }
+        else
+        {
+            courseId = m.CourseId;
+            topicId = m.TopicId;
+            errorType = m.ErrorType;
+            source = m.Source;
+            question = m.QuestionText;
+            answer = m.CorrectAnswer;
+            note = m.Note ?? "";
+            photo = m.PhotoDataUrl;
+            showMore = !string.IsNullOrEmpty(note) || photo is not null || source is not null;
+        }
+
+        visible = true;
+        StateHasChanged();
+    }
+
+    private void OnCourseChanged() => topicId = courseId == NewId ? NewId : 0;
+
+    private void Close()
+    {
+        visible = false;
+        editing = null;
+    }
+
+    private async Task OnPhoto(InputFileChangeEventArgs e)
+    {
+        error = null;
+        var file = e.File;
+        if (file.Size > MaxPhotoBytes)
+        {
+            error = "That photo is over 2 MB. Choose a smaller one.";
+            return;
+        }
+        using var stream = file.OpenReadStream(MaxPhotoBytes);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        photo = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+    }
+
+    private void RemovePhoto()
+    {
+        photo = null;
+        fileKey++;
+    }
+
+    private async Task Save()
+    {
+        error = null;
+
+        if (courseId == 0) { error = "Choose a course, or pick + New Course."; return; }
+        if (courseId == NewId && string.IsNullOrWhiteSpace(newCourse)) { error = "Enter a name for the new course."; return; }
+        if (topicId == 0) { error = "Choose a topic, or pick + New Topic."; return; }
+        if (topicId == NewId && string.IsNullOrWhiteSpace(newTopic)) { error = "Enter a name for the new topic."; return; }
+        if (errorType is null) { error = "Pick an error type."; return; }
+        if (string.IsNullOrWhiteSpace(question)) { error = "Enter the mistake / question."; return; }
+        if (string.IsNullOrWhiteSpace(answer)) { error = "Enter the correct answer / solution."; return; }
+
+        busy = true;
+        var cid = courseId == NewId ? (await Vault.AddCourseAsync(newCourse)).Id : courseId;
+        var tid = topicId == NewId ? (await Vault.AddTopicAsync(cid, newTopic)).Id : topicId;
+
+        if (editing is null)
+        {
+            await Vault.AddMistakeAsync(new Mistake
+            {
+                CourseId = cid,
+                TopicId = tid,
+                ErrorType = errorType.Value,
+                Source = source,
+                QuestionText = question.Trim(),
+                CorrectAnswer = answer.Trim(),
+                Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
+                PhotoDataUrl = photo
+            });
+        }
+        else
+        {
+            editing.CourseId = cid;
+            editing.TopicId = tid;
+            editing.ErrorType = errorType.Value;
+            editing.Source = source;
+            editing.QuestionText = question.Trim();
+            editing.CorrectAnswer = answer.Trim();
+            editing.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+            editing.PhotoDataUrl = photo;
+            await Vault.UpdateMistakeAsync(editing);
+        }
+
+        busy = false;
+        Close();
+    }
+
+    private async Task Delete()
+    {
+        if (editing is null) return;
+        await Vault.DeleteMistakeAsync(editing.Id);
+        Close();
+    }
+
+    private async Task Reopen()
+    {
+        if (editing is null) return;
+        await Vault.ReopenAsync(editing);
+        Close();
+    }
+
+    public void Dispose()
+    {
+        Ui.AddRequested -= OnAdd;
+        Ui.EditRequested -= OnEdit;
+    }
+}

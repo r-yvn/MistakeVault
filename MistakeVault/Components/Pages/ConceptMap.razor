@@ -1,0 +1,386 @@
+﻿@page "/map"
+@inherits DataPage
+
+<PageTitle>Concept Map - Mistake Vault</PageTitle>
+<h1>Concept Map</h1>
+<p class="muted">Arrows point from a prerequisite to the topic that needs it. Add topics and links to build your own map for each course.</p>
+
+@if (snap is null)
+{
+    <p class="muted">Loading...</p>
+}
+else
+{
+    <section class="card filters">
+        <label class="f grow">Course
+            <select @bind="courseId" @bind:after="OnCourseSelected">
+                @foreach (var c in snap.Courses) { <option value="@c.Id">@c.Name</option> }
+                @if (snap.Courses.Count == 0) { <option value="0">No courses yet</option> }
+            </select>
+        </label>
+        <label class="f grow">New course
+            <input type="text" @bind="newCourseName" @bind:event="oninput" placeholder="Course name" @onkeydown="e => OnEnter(e, AddCourse)" />
+        </label>
+        <button type="button" class="btn" @onclick="AddCourse">+ Add course</button>
+        @if (courseId != 0)
+        {
+            @if (confirmCourseDelete)
+            {
+                <span class="muted">Delete this course and all its mistakes?</span>
+                <button type="button" class="btn small bad" @onclick="DeleteCourse">Yes, delete</button>
+                <button type="button" class="btn small" @onclick="() => confirmCourseDelete = false">Cancel</button>
+            }
+            else
+            {
+                <button type="button" class="btn small ghost-bad" @onclick="() => confirmCourseDelete = true">Delete course</button>
+            }
+        }
+    </section>
+
+    @if (snap.Courses.Count == 0)
+    {
+        <section class="card empty">
+            <h2>Create your first course</h2>
+            <p>Type a course name above, then add its topics and what each topic needs first.</p>
+        </section>
+    }
+    else
+    {
+        @if (root is not null)
+        {
+            <section class="banner">
+                <div>
+                    <h2>Root cause: @root.Topic.Name</h2>
+                    <p>Your mistakes in <strong>@root.ChainCount topics</strong> trace back to <strong>@root.Topic.Name</strong>. Review this prerequisite first.</p>
+                </div>
+            </section>
+        }
+        else if (mistakes.Count > 0)
+        {
+            <section class="card"><p>No shared root cause yet. Your unresolved mistakes do not point to one underlying topic.</p></section>
+        }
+
+        @if (pos.Count == 0)
+        {
+            <section class="card empty"><p>This course has no topics yet. Add one below.</p></section>
+        }
+        else
+        {
+            <section class="card graph-card">
+                <svg viewBox="0 0 @width @height" class="graph" role="img" aria-label="Topic prerequisite map">
+                    <defs>
+                        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow" /></marker>
+                        <marker id="arrow-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow hot" /></marker>
+                    </defs>
+
+                    @foreach (var e in edges)
+                    {
+                        var a = pos[e.From];
+                        var b = pos[e.To];
+                        var hot = pathNodes.Contains(e.From) && pathNodes.Contains(e.To);
+                        var y1 = a.Y + NodeH / 2;
+                        var y2 = b.Y + NodeH / 2;
+                        <path d="M @(a.X + NodeW) @y1 C @(a.X + NodeW + 40) @y1, @(b.X - 40) @y2, @(b.X) @y2"
+                              class="edge @(hot ? "hot" : "")" marker-end="url(#@(hot ? "arrow-hot" : "arrow"))" />
+                    }
+
+                    @foreach (var t in topics)
+                    {
+                        var p = pos[t.Id];
+                        var topic = t;
+                        var isRoot = root is not null && root.Topic.Id == t.Id;
+                        <g class="node @NodeClass(topic) @(isRoot ? "root" : "") @(selected == t.Id ? "picked" : "")"
+                           transform="translate(@p.X,@p.Y)" tabindex="0" role="button"
+                           @onclick="() => selected = topic.Id">
+                            <rect width="@NodeW" height="@NodeH" rx="12" />
+                            <text x="12" y="22" class="n-title">@t.Name</text>
+                            <text x="12" y="40" class="n-sub">@NodeSub(topic, isRoot)</text>
+                        </g>
+                    }
+                </svg>
+                <p class="legend">
+                    <span class="dot root"></span> Root cause
+                    <span class="dot bad"></span> High risk
+                    <span class="dot warn"></span> Shaky
+                    <span class="dot ok"></span> Mastered
+                    <span class="dot std"></span> Standard
+                </p>
+            </section>
+
+            @if (selected is int sid && snap.TopicById.TryGetValue(sid, out var st))
+            {
+                var stMistakes = mistakes.Where(m => m.TopicId == sid).ToList();
+                <section class="card">
+                    <h2>@st.Name</h2>
+                    <p>
+                        Needs first:
+                        @(st.PrerequisiteIds.Count == 0 ? "nothing, this is a foundation topic" : string.Join(", ", st.PrerequisiteIds.Select(snap.TopicName)))
+                    </p>
+                    <p>
+                        Mastery <strong>@Math.Round(Analytics.TopicMastery(stMistakes))%</strong>,
+                        @stMistakes.Count(m => !m.IsMastered) unresolved of @stMistakes.Count mistakes.
+                    </p>
+                </section>
+            }
+        }
+
+        <div class="two-col">
+            <section class="card">
+                <h2>Topics</h2>
+                <div class="row nowrap">
+                    <input type="text" class="grow" @bind="newTopicName" @bind:event="oninput" placeholder="New topic name" aria-label="New topic name" @onkeydown="e => OnEnter(e, AddTopic)" />
+                    <button type="button" class="btn primary" disabled="@(courseId == 0)" @onclick="AddTopic">+ Add topic</button>
+                </div>
+                @if (topicError is not null) { <p class="error" role="alert">@topicError</p> }
+
+                @if (topics.Count > 0)
+                {
+                    <ul class="list">
+                        @foreach (var t in topics)
+                        {
+                            var topic = t;
+                            <li>
+                                <span>@t.Name <span class="muted">(@mistakes.Count(m => m.TopicId == t.Id) mistakes)</span></span>
+                                @if (confirmTopicDelete == t.Id)
+                                {
+                                    <span>
+                                        <button type="button" class="btn small bad" @onclick="() => DeleteTopic(topic)">Delete topic and its mistakes</button>
+                                        <button type="button" class="btn small" @onclick="() => confirmTopicDelete = null">Cancel</button>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn small ghost-bad" @onclick="() => confirmTopicDelete = topic.Id">Delete</button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section class="card">
+                <h2>Prerequisite links</h2>
+                @if (topics.Count < 2)
+                {
+                    <p class="muted">Add at least two topics to link them.</p>
+                }
+                else
+                {
+                    <div class="link-form">
+                        <select @bind="linkTopic" aria-label="Topic">
+                            <option value="0">Topic...</option>
+                            @foreach (var t in topics) { <option value="@t.Id">@t.Name</option> }
+                        </select>
+                        <span>requires</span>
+                        <select @bind="linkPrereq" aria-label="Prerequisite">
+                            <option value="0">Prerequisite...</option>
+                            @foreach (var t in topics) { <option value="@t.Id">@t.Name</option> }
+                        </select>
+                        <button type="button" class="btn primary" @onclick="AddLink">Add link</button>
+                    </div>
+                    @if (linkError is not null) { <p class="error" role="alert">@linkError</p> }
+
+                    @if (edges.Count == 0)
+                    {
+                        <p class="muted">No links yet. Unlinked topics still work everywhere else in the app.</p>
+                    }
+                    else
+                    {
+                        <ul class="list">
+                            @foreach (var e in edges)
+                            {
+                                var edge = e;
+                                <li>
+                                    <span><strong>@snap.TopicName(e.To)</strong> requires <strong>@snap.TopicName(e.From)</strong></span>
+                                    <button type="button" class="btn small" @onclick="() => RemoveLink(edge.To, edge.From)">Remove</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+            </section>
+        </div>
+
+        @if (traces.Count > 0)
+        {
+            <section class="card">
+                <h2>How the root cause was found</h2>
+                <p class="muted">Each topic with an unresolved mistake is followed back through its prerequisites. The topic that appears in the most chains is the root cause.</p>
+                <ul class="trace">
+                    @foreach (var tr in traces) { <li>@tr</li> }
+                </ul>
+                @if (roots.Count > 0)
+                {
+                    <table class="table">
+                        <thead><tr><th>Topic</th><th>Appears in chains</th></tr></thead>
+                        <tbody>
+                        @foreach (var r in roots.Take(5)) { <tr><td>@r.Topic.Name</td><td>@r.ChainCount</td></tr> }
+                        </tbody>
+                    </table>
+                }
+            </section>
+        }
+    }
+}
+
+@code {
+    private const int NodeW = 200, NodeH = 52, ColW = 280, RowH = 80;
+
+    [SupplyParameterFromQuery(Name = "course")] public int? CourseParam { get; set; }
+
+    private int courseId;
+    private int? selected, confirmTopicDelete;
+    private bool confirmCourseDelete, usedQuery;
+    private string newCourseName = "", newTopicName = "";
+    private int linkTopic, linkPrereq;
+    private string? topicError, linkError;
+    private int width, height;
+
+    private List<Topic> topics = [];
+    private List<Mistake> mistakes = [];
+    private readonly Dictionary<int, (int X, int Y)> pos = new();
+    private List<(int From, int To)> edges = [];
+    private List<RootCause> roots = [];
+    private RootCause? root;
+    private HashSet<int> pathNodes = [];
+    private List<string> traces = [];
+
+    protected override Task OnLoadedAsync()
+    {
+        if (!usedQuery && CourseParam is int fromQuery && snap!.Courses.Any(c => c.Id == fromQuery))
+            courseId = fromQuery;
+        usedQuery = true;
+
+        if (!snap!.Courses.Any(c => c.Id == courseId))
+            courseId = snap.Courses.FirstOrDefault()?.Id ?? 0;
+
+        Build();
+        return Task.CompletedTask;
+    }
+
+    private void OnCourseSelected()
+    {
+        selected = null;
+        confirmTopicDelete = null;
+        confirmCourseDelete = false;
+        linkTopic = linkPrereq = 0;
+        topicError = linkError = null;
+        Build();
+    }
+
+    private static void OnEnter(KeyboardEventArgs e, Func<Task> action)
+    {
+        if (e.Key == "Enter") _ = action();
+    }
+
+    private async Task AddCourse()
+    {
+        if (string.IsNullOrWhiteSpace(newCourseName)) return;
+        var c = await Vault.AddCourseAsync(newCourseName);
+        newCourseName = "";
+        courseId = c.Id;
+        OnCourseSelected();
+        await ReloadAsync();
+    }
+
+    private async Task DeleteCourse()
+    {
+        await Vault.DeleteCourseAsync(courseId);
+        courseId = 0;
+        confirmCourseDelete = false;
+        await ReloadAsync();
+    }
+
+    private async Task AddTopic()
+    {
+        topicError = null;
+        if (string.IsNullOrWhiteSpace(newTopicName)) { topicError = "Enter a topic name."; return; }
+        await Vault.AddTopicAsync(courseId, newTopicName);
+        newTopicName = "";
+        await ReloadAsync();
+    }
+
+    private async Task DeleteTopic(Topic t)
+    {
+        await Vault.DeleteTopicAsync(t.Id);
+        confirmTopicDelete = null;
+        if (selected == t.Id) selected = null;
+        await ReloadAsync();
+    }
+
+    private async Task AddLink()
+    {
+        linkError = await Vault.AddPrerequisiteAsync(linkTopic, linkPrereq);
+        if (linkError is null) { linkTopic = linkPrereq = 0; }
+        await ReloadAsync();
+    }
+
+    private async Task RemoveLink(int topicId, int prereqId)
+    {
+        await Vault.RemovePrerequisiteAsync(topicId, prereqId);
+        await ReloadAsync();
+    }
+
+    private void Build()
+    {
+        pos.Clear();
+        pathNodes = [];
+        traces = [];
+        roots = [];
+        root = null;
+        edges = [];
+        if (snap is null) return;
+
+        topics = snap.Topics.Where(t => t.CourseId == courseId).OrderBy(t => t.Name).ToList();
+        mistakes = snap.Mistakes.Where(m => m.CourseId == courseId).ToList();
+        if (topics.Count == 0) return;
+
+        var byId = snap.TopicById;
+        var levels = topics.GroupBy(t => Analytics.Depth(t.Id, byId)).OrderBy(g => g.Key).ToList();
+        foreach (var g in levels)
+        {
+            var row = 0;
+            foreach (var t in g.OrderBy(t => t.Name))
+            {
+                pos[t.Id] = (g.Key * ColW + 16, row * RowH + 16);
+                row++;
+            }
+        }
+        width = (levels.Max(g => g.Key) + 1) * ColW - (ColW - NodeW) + 32;
+        height = levels.Max(g => g.Count()) * RowH + 8;
+
+        edges = topics.SelectMany(t => t.PrerequisiteIds.Where(pos.ContainsKey).Select(p => (From: p, To: t.Id))).ToList();
+
+        roots = Analytics.RootCauses(mistakes, snap);
+        root = roots.FirstOrDefault();
+
+        foreach (var t in mistakes.Where(m => !m.IsMastered).Select(m => m.TopicId).Distinct())
+        {
+            var chain = Analytics.Chain(t, byId);
+            var ordered = new[] { snap.TopicName(t) }.Concat(
+                chain.Where(id => id != t).OrderByDescending(id => Analytics.Depth(id, byId)).Select(snap.TopicName));
+            traces.Add(string.Join(" \u2192 ", ordered));
+
+            if (root is not null && chain.Contains(root.Topic.Id))
+                foreach (var x in chain.Where(x => Analytics.Chain(x, byId).Contains(root.Topic.Id)))
+                    pathNodes.Add(x);
+        }
+    }
+
+    private string NodeSub(Topic t, bool isRoot)
+    {
+        var ms = mistakes.Where(m => m.TopicId == t.Id).ToList();
+        if (isRoot) return "ROOT CAUSE, " + ms.Count + " mistakes";
+        if (ms.Count == 0) return "no mistakes";
+        var label = ms.Count == 1 ? "1 mistake" : ms.Count + " mistakes";
+        return label + ", " + Math.Round(Analytics.TopicMastery(ms)) + "% mastery";
+    }
+
+    private string NodeClass(Topic t)
+    {
+        var ms = mistakes.Where(m => m.TopicId == t.Id).ToList();
+        if (ms.Count == 0) return "std";
+        if (ms.All(m => m.IsMastered)) return "ok";
+        return Fmt.MasteryClass(Analytics.TopicMastery(ms));
+    }
+}
