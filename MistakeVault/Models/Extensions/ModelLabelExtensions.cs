@@ -1,6 +1,6 @@
 using MistakeVault.Models.Enums;
 
-namespace MistakeVault.Extensions;
+namespace MistakeVault.Models.Extensions;
 
 public static class ModelLabelExtensions
 {

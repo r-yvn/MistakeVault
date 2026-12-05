@@ -1,4 +1,4 @@
-
+// UiState.cs
 using MistakeVault.Models.Entities;
 
 namespace MistakeVault.Services;

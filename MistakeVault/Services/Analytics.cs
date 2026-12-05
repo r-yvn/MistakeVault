@@ -1,5 +1,6 @@
 using MistakeVault.Models.Entities;
 using MistakeVault.Models.Enums;
+using MistakeVault.Models.Extensions;
 
 namespace MistakeVault.Services;
 
@@ -94,8 +95,8 @@ public static class Analytics
                 var ms = byTopic[id].ToList();
                 var mastery = MasteryOf(id);
                 var failed = ms.Sum(m => m.FailedReviewCount);
-                var weak = Chain(id, s.TopicById).Where(x => x != id)
-                    .Where(x => byTopic[x].Any() && MasteryOf(x) < 60)
+                var weak = Chain(id, s).Where(x => x != id)
+                    .Where(x => byTopic[x].Any() && MasteryOf(x) < 60 && s.TopicById.ContainsKey(x))
                     .Select(x => s.TopicById[x]).ToList();
                 var risk = Math.Min(100, (100 - mastery) + Math.Min(20, 4 * failed) + Math.Min(15, 5 * weak.Count));
                 return new TopicRisk(t, mastery, risk, ms.Count(m => !m.IsMastered), ms.Count, failed, weak);
@@ -104,8 +105,13 @@ public static class Analytics
     }
 
     // ---------- Concept graph / root cause ----------
+    private static IEnumerable<int> PrerequisiteIdsOf(int topicId, VaultSnapshot s) =>
+        s.TopicById.TryGetValue(topicId, out var topic) && topic.Prerequisites is { Count: > 0 }
+            ? topic.Prerequisites.Select(p => p.PrerequisiteTopicId)
+            : [];
+
     /// <summary>The topic plus every prerequisite behind it (follows the student's links backward).</summary>
-    public static HashSet<int> Chain(int topicId, IReadOnlyDictionary<int, Topic> byId)
+    public static HashSet<int> Chain(int topicId, VaultSnapshot s)
     {
         var seen = new HashSet<int>();
         var stack = new Stack<int>();
@@ -114,18 +120,19 @@ public static class Analytics
         {
             var id = stack.Pop();
             if (!seen.Add(id)) continue;
-            if (byId.TryGetValue(id, out var t))
-                foreach (var p in t.PrerequisiteIds) stack.Push(p);
+            if (s.TopicById.ContainsKey(id))
+                foreach (var p in PrerequisiteIdsOf(id, s)) stack.Push(p);
         }
         return seen;
     }
 
     /// <summary>0 for a topic with no prerequisites, otherwise 1 + the deepest prerequisite.</summary>
-    public static int Depth(int id, IReadOnlyDictionary<int, Topic> byId, HashSet<int>? visiting = null)
+    public static int Depth(int id, VaultSnapshot s, HashSet<int>? visiting = null)
     {
         visiting ??= [];
-        if (!byId.TryGetValue(id, out var t) || !visiting.Add(id)) return 0;
-        var d = t.PrerequisiteIds.Count == 0 ? 0 : 1 + t.PrerequisiteIds.Max(p => Depth(p, byId, visiting));
+        if (!s.TopicById.ContainsKey(id) || !visiting.Add(id)) return 0;
+        var prereqs = PrerequisiteIdsOf(id, s).ToList();
+        var d = prereqs.Count == 0 ? 0 : 1 + prereqs.Max(p => Depth(p, s, visiting));
         visiting.Remove(id);
         return d;
     }
@@ -145,8 +152,9 @@ public static class Analytics
 
         foreach (var t in topics)
         {
-            foreach (var id in Chain(t, s.TopicById))
+            foreach (var id in Chain(t, s))
             {
+                if (!s.TopicById.ContainsKey(id)) continue;
                 counts[id] = counts.GetValueOrDefault(id) + 1;
                 if (id == t) continue;
                 if (!affected.TryGetValue(id, out var l)) affected[id] = l = [];
@@ -154,10 +162,10 @@ public static class Analytics
             }
         }
 
-        return counts.Where(kv => kv.Value >= 2)
+        return counts.Where(kv => kv.Value >= 2 && s.TopicById.ContainsKey(kv.Key))
             .Select(kv => new RootCause(s.TopicById[kv.Key], kv.Value, affected.GetValueOrDefault(kv.Key) ?? [], topics.Contains(kv.Key)))
             .OrderByDescending(r => r.ChainCount)
-            .ThenBy(r => Depth(r.Topic.Id, s.TopicById))
+            .ThenBy(r => Depth(r.Topic.Id, s))
             .ThenBy(r => r.Topic.Name)
             .ToList();
     }
