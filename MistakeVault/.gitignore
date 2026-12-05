@@ -5,3 +5,6 @@ obj/
 
 # Node.js modules (Tailwind CLI)
 node_modules/
+
+# generated files
+wwwroot/css/
