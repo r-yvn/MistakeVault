@@ -1,0 +1,77 @@
+@page "/"
+@page "/review"
+@inherits DataPage
+
+<PageTitle>Today's Review - Mistake Vault</PageTitle>
+<h1>Today's Review</h1>
+
+@if (snap is null)
+{
+    <p class="muted">Loading...</p>
+}
+else if (snap.Mistakes.Count == 0)
+{
+    <section class="card empty">
+        <h2>Your vault is empty</h2>
+        <p>Log the questions you got wrong. Each one comes back here for review, starting tomorrow.</p>
+    </section>
+}
+else if (queue.Count == 0)
+{
+    <section class="card empty">
+        <h2>All caught up</h2>
+        <p>@NextDueText</p>
+    </section>
+}
+else if (index >= queue.Count)
+{
+    <section class="card empty">
+        <h2>Review done</h2>
+        <p>You got <strong>@right of @queue.Count</strong> right. Daily review streak: <strong>@streak @(streak == 1 ? "day" : "days")</strong>.</p>
+        <a class="btn primary" href="profile">See your records</a>
+    </section>
+}
+else
+{
+    var m = queue[index];
+    <p class="muted">Card @(index + 1) of @queue.Count due today</p>
+    <div class="meter wide"><div class="meter-fill ok" style="width:@Fmt.Num(100.0 * index / queue.Count)%"></div></div>
+    <ReviewCard @key="m.Id" M="m" CourseName="@snap.CourseName(m.CourseId)" TopicName="@snap.TopicName(m.TopicId)"
+                RightHint="@SpacedRepetition.PreviewRight(m)" WrongHint="back tomorrow" OnAnswered="Answered" />
+}
+
+@code {
+    // Do not rebuild the queue while the student is working through it.
+    protected override bool ReloadOnChange => false;
+
+    private List<Mistake> queue = [];
+    private int index, right, streak;
+    private DateOnly? nextDue;
+
+    private string NextDueText => nextDue is null
+        ? "Nothing is waiting for review."
+        : "Nothing is due today. Your next review is " + nextDue.Value.ToString("ddd, MMM d") + ".";
+
+    protected override Task OnLoadedAsync()
+    {
+        var today = Clock.Today;
+        queue = snap!.Mistakes
+            .Where(m => m.NextReviewDate is { } d && d <= today)
+            .OrderBy(m => m.NextReviewDate).ThenBy(m => m.Id)
+            .ToList();
+        nextDue = snap.Mistakes.Where(m => m.NextReviewDate > today).Min(m => m.NextReviewDate);
+        return Task.CompletedTask;
+    }
+
+    private async Task Answered(bool correct)
+    {
+        await Vault.SubmitReviewAsync(queue[index], correct);
+        if (correct) right++;
+        index++;
+        if (index >= queue.Count)
+        {
+            var fresh = await Vault.GetSnapshotAsync();
+            streak = Analytics.Streak(fresh.Logs, Clock.Today);
+        }
+    }
+}
