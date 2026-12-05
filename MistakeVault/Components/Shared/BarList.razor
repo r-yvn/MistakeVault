@@ -1,0 +1,22 @@
+@if (Items.Count == 0 || Items.All(i => i.Count == 0))
+{
+    <p class="muted">Nothing to show yet.</p>
+}
+else
+{
+    var max = Items.Max(i => i.Count);
+    <ul class="bars">
+        @foreach (var i in Items)
+        {
+            <li>
+                <span class="bar-label">@i.Label</span>
+                <div class="bar-track"><div class="bar-fill @i.Css" style="width:@Fmt.Num(max == 0 ? 0 : 100.0 * i.Count / max)%"></div></div>
+                <span class="bar-val">@i.Count (@i.Percent%)</span>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Slice> Items { get; set; } = [];
+}
