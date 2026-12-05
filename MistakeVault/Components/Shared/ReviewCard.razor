@@ -1,0 +1,65 @@
+<article class="card review-card">
+    <div class="review-head">
+        <span class="chip plain">@CourseName</span>
+        <span class="chip plain">@TopicName</span>
+        <span class="chip @M.ErrorType.Css()">@M.ErrorType.Label()</span>
+    </div>
+
+    @if (!flipped)
+    {
+        <div class="face-label">Question</div>
+        <h2 class="question">@M.QuestionText</h2>
+
+        @if (!string.IsNullOrEmpty(M.PhotoDataUrl))
+        {
+            <img class="photo" src="@M.PhotoDataUrl" alt="Photo of the question" />
+        }
+
+        <p class="muted">Solve it on your own first, then flip the card to check your stored answer.</p>
+        <button type="button" class="btn primary" @onclick="() => flipped = true">Flip card</button>
+    }
+    else
+    {
+        <div class="face-label">Question</div>
+        <p class="question-small">@M.QuestionText</p>
+
+        <div class="answer">
+            <div class="face-label">Correct answer / solution</div>
+            <p class="answer-text">@M.CorrectAnswer</p>
+            @if (!string.IsNullOrWhiteSpace(M.Note))
+            {
+                <div class="face-label">Your note</div>
+                <p>@M.Note</p>
+            }
+        </div>
+
+        <p><strong>How did you do?</strong></p>
+        <div class="row">
+            <button type="button" class="btn good" disabled="@busy" @onclick="() => Answer(true)">
+                Got it right <small>@RightHint</small>
+            </button>
+            <button type="button" class="btn bad" disabled="@busy" @onclick="() => Answer(false)">
+                Got it wrong <small>@WrongHint</small>
+            </button>
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Mistake M { get; set; } = default!;
+    [Parameter] public string CourseName { get; set; } = "";
+    [Parameter] public string TopicName { get; set; } = "";
+    [Parameter] public string RightHint { get; set; } = "";
+    [Parameter] public string WrongHint { get; set; } = "";
+    [Parameter] public EventCallback<bool> OnAnswered { get; set; }
+
+    private bool flipped;
+    private bool busy;
+
+    private async Task Answer(bool correct)
+    {
+        if (busy) return;
+        busy = true;
+        await OnAnswered.InvokeAsync(correct);
+    }
+}

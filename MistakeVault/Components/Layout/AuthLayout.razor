@@ -1,0 +1,22 @@
+@inherits LayoutComponentBase
+@inject AuthState Auth
+@inject NavigationManager Nav
+
+@if (Auth.IsReady)
+{
+    @Body
+}
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await Auth.InitializeAsync();
+        if (Auth.User is not null)
+        {
+            Nav.NavigateTo("");
+            return;
+        }
+        StateHasChanged();
+    }
+}
