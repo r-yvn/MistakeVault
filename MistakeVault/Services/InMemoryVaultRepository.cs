@@ -6,7 +6,7 @@ namespace MistakeVault.Services;
 
 /// <summary>
 /// Temporary in-memory storage so the app runs before a database is connected. Data is lost on restart.
-/// A demo student (username "demo", password "Demo1234!") is seeded with Calculus data.
+/// A demo student (username "demo"s, password "Demo1234!") is seeded with Calculus data.
 /// Replace with a real IVaultRepository implementation later.
 /// </summary>
 public class InMemoryVaultRepository : IVaultRepository
