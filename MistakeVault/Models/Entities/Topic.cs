@@ -1,6 +1,7 @@
 namespace MistakeVault.Models.Entities;
 
 ///A topic in a course.
+// TODO [SUPABASE]: EDIT THIS FILE — Map to Supabase "topics" table; change UserId to Guid if using Supabase Auth.
 public class Topic
 {
     public int Id { get; set; }

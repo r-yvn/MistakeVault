@@ -8,11 +8,11 @@
 <div class="auth auth-signup">
     <section class="auth-panel paper">
         <div class="auth-logo">
-            <img src="images/app_logo_black.png" alt="Mistake Vault logo" />
+            <img src="images/application/app_logo_black.png" alt="Mistake Vault logo" />
         </div>
         <form class="auth-card wide" @onsubmit="Submit" @onsubmit:preventDefault>
             <h1 class="auth-title purple-text">Hello!</h1>
-            <p class="auth-sub dark">Let's Create Your Account</p>
+            <p class="auth-sub dark">Let's Sign In Your Account</p>
 
             <div class="field-grid">
                 <label class="field">
@@ -30,6 +30,10 @@
                 <label class="field">
                     <span>Email</span>
                     <input type="email" @bind="f.Email" @bind:event="oninput" autocomplete="email" />
+                </label>
+                <label class="field span2">
+                    <span>Year Level &amp; Program</span>
+                    <input type="text" @bind="f.AcademicLevel" @bind:event="oninput" placeholder="e.g. 2nd year, BS Computer Science" />
                 </label>
                 <label class="field">
                     <span>Password</span>
@@ -51,7 +55,7 @@
     </section>
 
     <section class="auth-art-side purple">
-        <img src="images/sign_up.png" alt="Mistake Vault sign up image" />
+        <img class="art" src="images/application/sign_up.png" alt="Mistake Vault sign up image" />
     </section>
 </div>
 

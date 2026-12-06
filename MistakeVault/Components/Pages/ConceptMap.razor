@@ -1,4 +1,4 @@
-﻿@page "/map"
+@page "/map"
 @inherits DataPage
 
 <PageTitle>Concept Map - Mistake Vault</PageTitle>
@@ -269,10 +269,8 @@ else
         Build();
     }
 
-    private static void OnEnter(KeyboardEventArgs e, Func<Task> action)
-    {
-        if (e.Key == "Enter") _ = action();
-    }
+    private static Task OnEnter(KeyboardEventArgs e, Func<Task> action) =>
+        e.Key == "Enter" ? action() : Task.CompletedTask;
 
     private async Task AddCourse()
     {

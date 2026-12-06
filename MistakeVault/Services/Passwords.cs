@@ -3,7 +3,10 @@ using System.Security.Cryptography;
 
 namespace MistakeVault.Services;
 
-/// <summary>Salted PBKDF2 hashing. Passwords are never stored in plain text.</summary>
+/// <summary>
+/// TODO [SUPABASE]: DELETE THIS FILE if using Supabase Auth (Supabase handles password hashing and verification server-side).
+/// Salted PBKDF2 hashing for the temporary in-memory auth prototype. Passwords are never stored in plain text.
+/// </summary>
 public static class Passwords
 {
     private const int Iterations = 100_000;

@@ -1,23 +1,81 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthState Auth
+@inject UiState Ui
+@inject NavigationManager Nav
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
+@if (!Auth.IsReady)
+{
+    <div class="boot">Loading...</div>
+}
+else if (Auth.User is not null)
+{
+    <div class="shell">
+        <aside class="sidebar">
+            <a class="logo light" href="">
+                <img src="images/application/app_logo_white.png" alt="Mistake Vault" />
+            </a>
+
+            <a class="side-profile" href="profile" title="Profile">
+                <Avatar Size="64" ImageUrl="@Auth.User.ProfileImageUrl" />
+                <div class="side-nick">@Auth.User.Nickname</div>
+            </a>
+
+            <nav class="side-nav" aria-label="Primary">
+                <NavLink class="side-link" href="" Match="NavLinkMatch.All">Today's Review</NavLink>
+                <NavLink class="side-link" href="mistakes">All Mistakes</NavLink>
+                <NavLink class="side-link" href="dashboard">Dashboard</NavLink>
+                <NavLink class="side-link" href="map">Concept Map</NavLink>
+                <NavLink class="side-link" href="exam">Exam Mode</NavLink>
+            </nav>
+
+            <button type="button" class="side-logout" @onclick="Logout">Log out</button>
+        </aside>
+
+        <div class="main">
+            <main class="content">
+                @Body
+            </main>
+        </div>
     </div>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
-</div>
+    <MistakeModal />
+}
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Auth.Changed += OnAuthChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await Auth.InitializeAsync();
+        if (Auth.User is null)
+        {
+            Nav.NavigateTo("login");
+            return;
+        }
+        StateHasChanged();
+    }
+
+    private void OnAuthChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task Logout()
+    {
+        await Auth.LogoutAsync();
+        Nav.NavigateTo("login");
+    }
+
+    public void Dispose()
+    {
+        Auth.Changed -= OnAuthChanged;
+    }
+}

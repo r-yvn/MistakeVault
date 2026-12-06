@@ -3,9 +3,10 @@ using MistakeVault.Models.Entities;
 namespace MistakeVault.Services;
 
 /// <summary>
-/// The only seam between the app and its storage. Implement this with EF Core / Dapper / an API
-/// to connect a real relational database, then change the registration in Program.cs.
+/// The only seam between the app and its storage. Implement this in a new SupabaseVaultRepository
+/// (using supabase-csharp or EF Core + Npgsql) to connect Supabase, then swap the registration in Program.cs.
 /// Every read is scoped to one student (userId); students never see each other's data.
+/// TODO [SUPABASE]: EDIT THIS FILE if using Supabase Auth (auth.users) — update userId parameters from int to Guid.
 /// </summary>
 public interface IVaultRepository
 {

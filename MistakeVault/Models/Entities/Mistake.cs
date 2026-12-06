@@ -3,6 +3,7 @@ using MistakeVault.Services;
 
 namespace MistakeVault.Models.Entities;
 
+// TODO [SUPABASE]: EDIT THIS FILE — Map to Supabase "mistakes" table; change UserId to Guid if using Supabase Auth.
 public class Mistake
 {
     public int Id { get; set; }

@@ -208,6 +208,8 @@
         using var stream = file.OpenReadStream(MaxPhotoBytes);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
+        // TODO [SUPABASE]: EDIT THIS — Replace base64 data URL with an upload to Supabase Storage
+        // and store the returned public/signed URL in PhotoUrl.
         photo = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
     }
 

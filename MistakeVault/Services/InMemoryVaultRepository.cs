@@ -5,9 +5,9 @@ using MistakeVault.Models.Extensions;
 namespace MistakeVault.Services;
 
 /// <summary>
-/// Temporary in-memory storage so the app runs before a database is connected. Data is lost on restart.
-/// A demo student (username "demo"s, password "Demo1234!") is seeded with Calculus data.
-/// Replace with a real IVaultRepository implementation later.
+/// TODO [SUPABASE]: DELETE THIS FILE once SupabaseVaultRepository is implemented and registered in Program.cs.
+/// Temporary in-memory storage (acting as temporary data) so the app runs before Supabase is connected.
+/// Data is lost on restart. A demo student (username "demo", password "Demo1234!") is seeded with Calculus data.
 /// </summary>
 public class InMemoryVaultRepository : IVaultRepository
 {
@@ -176,7 +176,7 @@ public class InMemoryVaultRepository : IVaultRepository
             Email = "demo@example.com",
             PasswordHash = Passwords.Hash("Demo1234!"),
             AcademicLevel = "1st year, BS Mathematics",
-            CreatedAt = DateTime.Now.AddDays(-35)
+            CreatedAt = DateTime.UtcNow.AddDays(-35)
         };
         _users.Add(user);
         var uid = user.Id;

@@ -10,14 +10,17 @@ public class SignUpForm
     public string Nickname { get; set; } = "";
     public string Phone { get; set; } = "";
     public string Email { get; set; } = "";
+    public string AcademicLevel { get; set; } = "";
     public string Password { get; set; } = "";
     public string ConfirmPassword { get; set; } = "";
 }
 
 /// <summary>
+/// TODO [SUPABASE]: EDIT THIS FILE — Prototype session-storage auth.
+/// Once Supabase is connected, replace LoginAsync, SignUpAsync, LogoutAsync, and InitializeAsync
+/// with Supabase Auth (Supabase.Client.Auth) calls, and remove Passwords.cs usage.
 /// The signed-in student for this browser tab. The user id is kept in encrypted session storage so a page
-/// refresh keeps you signed in. This is a simple prototype sign-in: when you move to a real database,
-/// swap it for ASP.NET Core Identity (the UI and the rest of the app stay the same).
+/// refresh keeps you signed in.
 /// </summary>
 public partial class AuthState(IVaultRepository repo, ProtectedSessionStorage storage)
 {
@@ -65,6 +68,7 @@ public partial class AuthState(IVaultRepository repo, ProtectedSessionStorage st
         f.Nickname = f.Nickname.Trim();
         f.Phone = f.Phone.Trim();
         f.Email = f.Email.Trim();
+        f.AcademicLevel = f.AcademicLevel.Trim();
 
         if (f.Username.Length == 0 || f.Nickname.Length == 0 || f.Phone.Length == 0 || f.Email.Length == 0
             || f.Password.Length == 0 || f.ConfirmPassword.Length == 0)
@@ -88,8 +92,9 @@ public partial class AuthState(IVaultRepository repo, ProtectedSessionStorage st
             Nickname = f.Nickname,
             Phone = f.Phone,
             Email = f.Email,
+            AcademicLevel = f.AcademicLevel,
             PasswordHash = Passwords.Hash(f.Password),
-            CreatedAt = DateTime.Now
+            CreatedAt = DateTime.UtcNow
         });
         await SignInAsync(user);
         return null;

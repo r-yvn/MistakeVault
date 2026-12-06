@@ -19,7 +19,10 @@ public class VaultSnapshot
     public string CourseName(int id) => Courses.FirstOrDefault(c => c.Id == id)?.Name ?? "Unknown course";
 }
 
-/// <summary>The "helper" in the notebook-and-helper picture: reads the repository for the signed-in student and applies the rules.</summary>
+/// <summary>
+/// The "helper" in the notebook-and-helper picture: reads the repository for the signed-in student and applies the rules.
+/// TODO [SUPABASE]: EDIT THIS FILE if using Supabase Auth — update Uid from int to Guid to match auth.users.id.
+/// </summary>
 public class VaultService(IVaultRepository repo, AuthState auth)
 {
     /// <summary>Raised after courses, topics, links or mistakes change, so open screens can refresh.</summary>
@@ -120,7 +123,7 @@ public class VaultService(IVaultRepository repo, AuthState auth)
     public async Task<Mistake> AddMistakeAsync(Mistake m)
     {
         m.UserId = Uid;
-        m.CreatedAt = DateTime.Now;
+        m.CreatedAt = DateTime.UtcNow;
         SpacedRepetition.Initialize(m, Clock.Today);
         var saved = await repo.AddMistakeAsync(m);
         Notify();
@@ -153,7 +156,7 @@ public class VaultService(IVaultRepository repo, AuthState auth)
     /// </summary>
     public async Task SubmitReviewAsync(Mistake m, bool correct, bool advance = true)
     {
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
         if (advance || !correct)
         {
             SpacedRepetition.Apply(m, correct, now);
