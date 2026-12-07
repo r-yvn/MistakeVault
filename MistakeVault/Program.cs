@@ -7,7 +7,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// ---- Data layer ------------------------------------------------------------
+// ---- Supabase & data layer ----
+// grab the url and key from appsettings.Development.json (or env vars when deployed)
 var url = builder.Configuration["Supabase:Url"];
 var key = builder.Configuration["Supabase:Key"];
 if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(key))
@@ -15,11 +16,12 @@ if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(key))
 var supabase = new Supabase.Client(url, key,
     new Supabase.SupabaseOptions { AutoConnectRealtime = false });
 await supabase.InitializeAsync();
+// one supabase client for the whole app, plus scoped repo/storage per tab
 builder.Services.AddSingleton(supabase);
 builder.Services.AddScoped<IVaultRepository, SupabaseVaultRepository>();
 builder.Services.AddScoped<SupabaseStorageService>();
 
-// Per-browser-tab services (one set per Blazor circuit).
+// per-tab state so different browser tabs don't step on each other
 builder.Services.AddScoped<AuthState>();
 builder.Services.AddScoped<VaultService>();
 builder.Services.AddScoped<UiState>();

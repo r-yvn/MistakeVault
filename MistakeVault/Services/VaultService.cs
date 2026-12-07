@@ -121,6 +121,7 @@ public class VaultService(IVaultRepository repo, AuthState auth)
     /// <summary>Saves a mistake and schedules its first review for tomorrow.</summary>
     public async Task<Mistake> AddMistakeAsync(Mistake m)
     {
+        // brand new mistakes always start tomorrow on step 0
         m.UserId = Uid;
         m.CreatedAt = DateTime.UtcNow;
         SpacedRepetition.Initialize(m, Clock.Today);
@@ -155,6 +156,7 @@ public class VaultService(IVaultRepository repo, AuthState auth)
     /// </summary>
     public async Task SubmitReviewAsync(Mistake m, bool correct, bool advance = true)
     {
+        // exam mode uses advance = false so getting it right logs practice without skipping review steps
         var now = DateTime.UtcNow;
         if (advance || !correct)
         {

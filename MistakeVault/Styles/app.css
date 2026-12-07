@@ -65,16 +65,6 @@
   .avatar-mini { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--purple-soft); color: var(--purple); font-weight: 700; text-decoration: none; }
   .content { padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 4rem; max-width: 1150px; width: 100%; }
 
-  @media (max-width: 768px) {
-      .shell { grid-template-columns: 1fr; }
-      .sidebar { position: static; height: auto; padding: .8rem; }
-      .side-profile { flex-direction: row; margin: .6rem 0; }
-      .side-profile svg, .side-profile .avatar-img { width: 44px !important; height: 44px !important; }
-      .side-add { margin-bottom: .5rem; }
-      .side-nav { flex-direction: row; flex-wrap: wrap; }
-      .side-logout { margin-top: .4rem; align-self: flex-start; width: auto; }
-  }
-
   /* ---------- Logo & avatar ---------- */
   .logo { display: inline-flex; align-items: center; gap: .55rem; font-weight: 600; color: var(--ink); text-decoration: none; }
   .logo img { height: 38px; width: auto; max-width: 100%; }
@@ -117,7 +107,6 @@
   .field input:focus { outline: 3px solid rgba(253, 178, 51, .45); outline-offset: 1px; }
   .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem 1.6rem; }
   .field.span2 { grid-column: 1 / -1; }
-  @media (max-width: 560px) { .field-grid { grid-template-columns: 1fr; } }
 
   .auth-btn { font: inherit; font-weight: 600; font-size: 1.05rem; border: 0; cursor: pointer; border-radius: 14px; padding: .68rem 2.6rem; }
   .auth-btn:disabled { opacity: .6; cursor: default; }
@@ -131,13 +120,6 @@
   .auth-foot.dark a { color: var(--purple); margin-left: .6rem; }
   .auth-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
   .auth-error { background: #FFF1F2; color: #9F1239; border-radius: 10px; padding: .55rem .8rem; font-size: .9rem; margin: 0 0 .5rem; }
-
-  @media (max-width: 860px) {
-      .auth, .auth-login, .auth-signup { grid-template-columns: 1fr; }
-      .auth-art-side { display: none; }
-      .auth-logo { position: static; margin-bottom: 1.5rem; }
-      .auth-panel { min-height: 100vh; }
-  }
 
   /* ---------- Surfaces ---------- */
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
@@ -183,7 +165,6 @@
       font: inherit; font-weight: 400; font-size: .95rem; padding: .5rem .65rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); width: 100%; }
   textarea { resize: vertical; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
-  @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
   .filters { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; }
   .filters .f { margin: 0; min-width: 150px; }
   .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .3rem 1rem; margin: .5rem 0 .75rem; }
@@ -253,7 +234,7 @@
   .meter-fill.warn { background: var(--warn); }
 
   /* ---------- Tables & lists ---------- */
-  .table-scroll { overflow-x: auto; }
+  .table-scroll { overflow-x: auto; max-width: 100%; }
   .table { width: 100%; border-collapse: collapse; font-size: .9rem; }
   .table th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); padding: .45rem .55rem; white-space: nowrap; }
   .table td { padding: .6rem .55rem; border-bottom: 1px solid #EEF2F6; vertical-align: middle; }
@@ -309,9 +290,11 @@
 
   /* Preflight makes links inherit and drop the underline; restore the auth-page links from the mockups. */
   .auth-foot a { text-decoration: underline; }
-  
 }
 
+/* ============================================================================
+   Unified Responsive Layout (Half-screen, Tablet & Mobile)
+   ============================================================================ */
 @media (max-width: 960px) {
     .shell {
         display: flex;
@@ -360,8 +343,6 @@
         height: 32px !important;
     }
 
-    /* Keep "+ Add Mistake" compact instead of full-width */
-    .sidebar > button:not(.side-logout),
     .sidebar .side-add {
         order: 3;
         width: auto;
@@ -405,7 +386,7 @@
     }
 
     .content {
-        padding: 18px 16px;
+        padding: 18px 16px 3rem;
         max-width: 100%;
     }
 
@@ -433,7 +414,10 @@
         grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     }
 
-    .auth {
+    /* Auth pages on narrow/half screens */
+    .auth,
+    .auth-login,
+    .auth-signup {
         grid-template-columns: 1fr;
     }
 
@@ -441,10 +425,13 @@
         display: none;
     }
 
-    .modal {
-        width: calc(100vw - 24px);
-        max-width: 620px;
-        max-height: 90vh;
-        overflow-y: auto;
+    .auth-logo {
+        position: static;
+        margin-bottom: 1.5rem;
+    }
+
+    .auth-panel {
+        min-height: 100vh;
+        padding: 24px 16px;
     }
 }

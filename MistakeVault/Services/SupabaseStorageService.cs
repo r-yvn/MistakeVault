@@ -14,6 +14,7 @@ public class SupabaseStorageService
     public Task<string> UploadProfileImageAsync(int userId, IBrowserFile file)
         => UploadAsync("profiles", $"user-{userId}/avatar", file, maxBytes: 2 * 1024 * 1024, upsert: true);
 
+    // we read the file into a byte[] on pick so Blazor doesn't lose the stream if the UI re-renders
     public Task<string> UploadProfileImageAsync(int userId, byte[] bytes, string fileName, string contentType)
         => UploadBytesAsync("profiles", $"user-{userId}/avatar", bytes, fileName, contentType, upsert: true);
 
@@ -61,7 +62,7 @@ public class SupabaseStorageService
 
         var publicUrl = _supabase.Storage.From(bucket).GetPublicUrl(objectPath);
 
-        // Cache-buster query param so replacing an avatar updates in the browser immediately
+        // tack on a timestamp so the browser doesn't show the old cached avatar after updating
         return $"{publicUrl}?v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
     }
 }

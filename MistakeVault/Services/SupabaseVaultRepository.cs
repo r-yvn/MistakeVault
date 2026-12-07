@@ -10,6 +10,8 @@ namespace MistakeVault.Services;
 public class SupabaseVaultRepository(Supabase.Client db) : IVaultRepository
 {
     // ---- Accounts ------------------------------------------------------------
+    // filter in postgres first so we don't pull the whole users table,
+    // then double-check exact match in C# since ILike treats '_' as a wildcard
     public async Task<User?> GetUserByUsernameAsync(string username)
     {
         var res = await db.From<User>()
@@ -78,6 +80,7 @@ public class SupabaseVaultRepository(Supabase.Client db) : IVaultRepository
             await db.From<Mistake>().Update(m);
         }
 
+        // load the user's topics first, then stitch their prereq links onto them
         var topicsRes = await db.From<Topic>()
             .Where(t => t.UserId == userId && t.CourseId == courseId && t.DeletedAt == null)
             .Get();
@@ -100,6 +103,7 @@ public class SupabaseVaultRepository(Supabase.Client db) : IVaultRepository
 
     public async Task<IReadOnlyList<Topic>> GetTopicsAsync(int userId)
     {
+        // load the user's topics first, then stitch their prereq links onto them
         var topicsRes = await db.From<Topic>()
             .Where(t => t.UserId == userId && t.DeletedAt == null)
             .Order(t => t.Id, Ordering.Ascending)
@@ -239,6 +243,7 @@ public class SupabaseVaultRepository(Supabase.Client db) : IVaultRepository
     }
 
     // ---- Helpers -------------------------------------------------------------
+    // if a link was soft-deleted before, just clear deleted_at instead of inserting a duplicate PK
     private async Task UpsertPrerequisiteLinkAsync(int topicId, int prereqId)
     {
         var existing = await db.From<TopicPrerequisite>()

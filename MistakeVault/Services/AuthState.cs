@@ -32,6 +32,7 @@ public partial class AuthState(IVaultRepository repo, ProtectedSessionStorage st
     public async Task InitializeAsync()
     {
         if (IsReady) return;
+        // keep the user logged in across refreshes using encrypted browser session storage
         try
         {
             var stored = await storage.GetAsync<int>(Key);
@@ -80,12 +81,11 @@ public partial class AuthState(IVaultRepository repo, ProtectedSessionStorage st
             return "Password must be at least 8 characters.";
         if (f.Password != f.ConfirmPassword)
             return "Passwords do not match.";
+        // make sure neither username nor email is already used before inserting
         if (await repo.GetUserByUsernameAsync(f.Username) is not null)
             return "That username is already taken.";
         if (await repo.GetUserByEmailAsync(f.Email) is not null)
             return "That email is already registered.";
-        if (await repo.GetUserByEmailAsync(f.Email) is not null)
-            return "That email is already in use.";
 
         var user = await repo.AddUserAsync(new User
         {
@@ -104,6 +104,7 @@ public partial class AuthState(IVaultRepository repo, ProtectedSessionStorage st
     public async Task LogoutAsync()
     {
         User = null;
+        // keep the user logged in across refreshes using encrypted browser session storage
         try { await storage.DeleteAsync(Key); } catch { }
         NotifyChanged();
     }
@@ -119,6 +120,7 @@ public partial class AuthState(IVaultRepository repo, ProtectedSessionStorage st
     {
         User = user;
         IsReady = true;
+        // keep the user logged in across refreshes using encrypted browser session storage
         try { await storage.SetAsync(Key, user.Id); } catch { }
         NotifyChanged();
     }
