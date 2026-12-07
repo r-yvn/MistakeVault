@@ -8,7 +8,7 @@ Instead of looking at a graded quiz or exam and moving on, students log the ques
 
 ## Live Demo & Hosting Notice
 
-* **Live URL:** `<YOUR_RENDER_URL>` *(e.g. `https://mistake-vault.onrender.com`)*
+* **Live URL:** `https://mistakevault-r4dv.onrender.com` 
 
 > **Render Free Tier Inactivity Notice:**  
 > This application is hosted on Render's **Free** tier. After ~15 minutes of inactivity, the server automatically spins down to sleep. **The first visit after inactivity may take 30–60 seconds to wake up.** If the page initially appears slow or shows a reconnection prompt while waking up, please wait a moment and refresh once—afterward, navigation and real-time SignalR updates run normally.
