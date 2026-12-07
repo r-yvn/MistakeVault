@@ -1,4 +1,4 @@
-@page "/map"
+﻿@page "/map"
 @inherits DataPage
 
 <PageTitle>Concept Map - Mistake Vault</PageTitle>
@@ -36,6 +36,8 @@ else
             }
         }
     </section>
+
+    @if (courseError is not null) { <p class="error" role="alert">@courseError</p> }
 
     @if (snap.Courses.Count == 0)
     {
@@ -234,7 +236,7 @@ else
     private bool confirmCourseDelete, usedQuery;
     private string newCourseName = "", newTopicName = "";
     private int linkTopic, linkPrereq;
-    private string? topicError, linkError;
+    private string? courseError, topicError, linkError;
     private int width, height;
 
     private List<Topic> topics = [];
@@ -265,7 +267,7 @@ else
         confirmTopicDelete = null;
         confirmCourseDelete = false;
         linkTopic = linkPrereq = 0;
-        topicError = linkError = null;
+        courseError = topicError = linkError = null;
         Build();
     }
 
@@ -274,12 +276,25 @@ else
 
     private async Task AddCourse()
     {
-        if (string.IsNullOrWhiteSpace(newCourseName)) return;
-        var c = await Vault.AddCourseAsync(newCourseName);
-        newCourseName = "";
-        courseId = c.Id;
-        OnCourseSelected();
-        await ReloadAsync();
+        courseError = null;
+        if (string.IsNullOrWhiteSpace(newCourseName))
+        {
+            courseError = "Enter a course name first.";
+            return;
+        }
+
+        try
+        {
+            var c = await Vault.AddCourseAsync(newCourseName);
+            newCourseName = "";
+            courseId = c.Id;
+            OnCourseSelected();
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            courseError = $"Could not add course: {ex.Message}";
+        }
     }
 
     private async Task DeleteCourse()
