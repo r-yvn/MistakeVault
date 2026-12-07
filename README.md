@@ -48,6 +48,8 @@ Instead of looking at a graded quiz or exam and moving on, students log the ques
 7. **Track Progress (`/profile`):**
    * View your daily review streak, total mastered cards, and update your profile details or avatar.
 
+**If you want to see directly there is a dummy account username: alexander, password: 12345678**
+
 ---
 
 ## Tech Stack & Project Structure
