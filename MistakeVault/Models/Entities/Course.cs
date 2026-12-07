@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
@@ -22,9 +23,7 @@ public class Course : BaseModel
     public DateTime? DeletedAt { get; set; }
 
     // Navigation properties (ignored by PostgREST)
-    public User? User { get; set; }
-
-    public ICollection<Topic> Topics { get; set; } = [];
-
-    public ICollection<Mistake> Mistakes { get; set; } = [];
+    [JsonIgnore] public User? User { get; set; }
+    [JsonIgnore] public ICollection<Topic> Topics { get; set; } = [];
+    [JsonIgnore] public ICollection<Mistake> Mistakes { get; set; } = [];
 }

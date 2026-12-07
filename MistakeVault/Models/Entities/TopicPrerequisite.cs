@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
@@ -17,7 +18,6 @@ public class TopicPrerequisite : BaseModel
     public DateTime? DeletedAt { get; set; }
 
     // Navigation properties (ignored by PostgREST)
-    public Topic? Topic { get; set; }
-
-    public Topic? PrerequisiteTopic { get; set; }
+    [JsonIgnore] public Topic? Topic { get; set; }
+    [JsonIgnore] public Topic? PrerequisiteTopic { get; set; }
 }

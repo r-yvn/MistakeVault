@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MistakeVault.Models.Enums;
 using MistakeVault.Services;
 using Supabase.Postgrest.Attributes;
@@ -26,11 +27,9 @@ public class Mistake : BaseModel
     [Column("source")]
     public MistakeSource? Source { get; set; }
 
-    /// <summary>Front of the review card. Stored exactly as typed.</summary>
     [Column("question_text")]
     public string QuestionText { get; set; } = string.Empty;
 
-    /// <summary>Back of the review card. Stored exactly as typed.</summary>
     [Column("correct_answer")]
     public string CorrectAnswer { get; set; } = string.Empty;
 
@@ -45,13 +44,13 @@ public class Mistake : BaseModel
 
     // Spaced-repetition state
     [Column("stage")]
-    public int Stage { get; set; }                 // 0..3 = on the ladder, 4 = mastered
+    public int Stage { get; set; }
 
     [Column("interval_days")]
     public int IntervalDays { get; set; } = 1;
 
     [Column("next_review_date")]
-    public DateOnly? NextReviewDate { get; set; }  // null once mastered
+    public DateOnly? NextReviewDate { get; set; }
 
     [Column("review_count")]
     public int ReviewCount { get; set; }
@@ -72,14 +71,11 @@ public class Mistake : BaseModel
     public DateTime? DeletedAt { get; set; }
 
     // Computed UI helpers (ignored by PostgREST)
-    public bool IsMastered => Stage >= SpacedRepetition.MasteredStage;
-
-    public string StatusText => IsMastered ? "Mastered" : $"Step {Stage + 1} of {SpacedRepetition.MasteredStage}";
+    [JsonIgnore] public bool IsMastered => Stage >= SpacedRepetition.MasteredStage;
+    [JsonIgnore] public string StatusText => IsMastered ? "Mastered" : $"Step {Stage + 1} of {SpacedRepetition.MasteredStage}";
 
     // Navigation properties (ignored by PostgREST)
-    public Course? Course { get; set; }
-
-    public Topic? Topic { get; set; }
-
-    public ICollection<ReviewLog> ReviewLogs { get; set; } = [];
+    [JsonIgnore] public Course? Course { get; set; }
+    [JsonIgnore] public Topic? Topic { get; set; }
+    [JsonIgnore] public ICollection<ReviewLog> ReviewLogs { get; set; } = [];
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
@@ -23,13 +24,8 @@ public class Topic : BaseModel
     public DateTime? DeletedAt { get; set; }
 
     // Navigation properties (ignored by PostgREST)
-    public Course? Course { get; set; }
-
-    public ICollection<Mistake> Mistakes { get; set; } = [];
-
-    /// <summary>Topics that this topic requires as prerequisites.</summary>
-    public ICollection<TopicPrerequisite> Prerequisites { get; set; } = [];
-
-    /// <summary>Topics that depend on this topic as a prerequisite.</summary>
-    public ICollection<TopicPrerequisite> DependentTopics { get; set; } = [];
+    [JsonIgnore] public Course? Course { get; set; }
+    [JsonIgnore] public ICollection<Mistake> Mistakes { get; set; } = [];
+    [JsonIgnore] public ICollection<TopicPrerequisite> Prerequisites { get; set; } = [];
+    [JsonIgnore] public ICollection<TopicPrerequisite> DependentTopics { get; set; } = [];
 }
