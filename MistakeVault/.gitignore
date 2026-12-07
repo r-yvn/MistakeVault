@@ -6,8 +6,5 @@ obj/
 # Node.js modules (Tailwind CLI)
 node_modules/
 
-# generated files
-wwwroot/css/
-
 # local secrets (use Environment Variables or dotnet user-secrets in production)
 appsettings.Development.json
