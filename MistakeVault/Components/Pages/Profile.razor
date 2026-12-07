@@ -35,7 +35,7 @@ else
             </div>
             @if (error is not null) { <p class="error" role="alert">@error</p> }
             @if (saved) { <p class="ok-text" role="status">Profile saved.</p> }
-            <button type="button" class="btn primary" @onclick="SaveProfile">Save profile</button>
+            <button type="button" class="btn primary" disabled="@busy" @onclick="SaveProfile">@(busy ? "Saving..." : "Save profile")</button>
         </section>
 
         <section class="card">
@@ -88,7 +88,7 @@ else
     private string nick = "", level = "", email = "", phone = "";
     private string? error, pendingImagePreview, pendingImageName, pendingImageContentType;
     private byte[]? pendingImageBytes;
-    private bool saved;
+    private bool saved, busy;
     private int longest, current, mastered;
     private Improvement? bestCourse, bestTopic;
 
@@ -140,15 +140,17 @@ else
 
     private async Task SaveProfile()
     {
+        if (busy) return;
         saved = false;
         error = null;
         if (string.IsNullOrWhiteSpace(nick)) { error = "Nick name cannot be empty."; return; }
         if (!AuthState.IsValidEmail(email.Trim())) { error = "Enter a valid email address."; return; }
 
-        var u = Auth.User!;
-        if (pendingImageBytes is not null && pendingImageName is not null)
+        busy = true;
+        try
         {
-            try
+            var u = Auth.User!;
+            if (pendingImageBytes is not null && pendingImageName is not null)
             {
                 u.ProfileImageUrl = await Storage.UploadProfileImageAsync(
                     u.Id, pendingImageBytes, pendingImageName, pendingImageContentType ?? "image/png");
@@ -157,18 +159,21 @@ else
                 pendingImageContentType = null;
                 pendingImagePreview = null;
             }
-            catch (Exception ex)
-            {
-                error = $"Could not upload profile image: {ex.Message}";
-                return;
-            }
-        }
 
-        u.Nickname = nick.Trim();
-        u.AcademicLevel = level.Trim();
-        u.Email = email.Trim();
-        u.Phone = phone.Trim();
-        await Auth.SaveProfileAsync();
-        saved = true;
+            u.Nickname = nick.Trim();
+            u.AcademicLevel = level.Trim();
+            u.Email = email.Trim();
+            u.Phone = phone.Trim();
+            await Auth.SaveProfileAsync();
+            saved = true;
+        }
+        catch (Exception ex)
+        {
+            error = $"Could not save profile: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 }

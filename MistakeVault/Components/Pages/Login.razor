@@ -29,7 +29,7 @@
 
             @if (error is not null) { <p class="auth-error" role="alert">@error</p> }
 
-            <button type="submit" class="auth-btn amber" disabled="@busy">Login</button>
+            <button type="submit" class="auth-btn amber" disabled="@busy">@(busy ? "Logging in..." : "Login")</button>
             <p class="auth-foot light">Don't have an account? <a href="signup">Sign Up now</a></p>
         </form>
     </section>
@@ -44,8 +44,19 @@
     {
         if (busy) return;
         busy = true;
-        error = await Auth.LoginAsync(username, password);
-        busy = false;
-        if (error is null) Nav.NavigateTo("");
+        error = null;
+        try
+        {
+            error = await Auth.LoginAsync(username, password);
+            if (error is null) Nav.NavigateTo("");
+        }
+        catch (Exception)
+        {
+            error = "Unable to log in right now. Please try again.";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 }

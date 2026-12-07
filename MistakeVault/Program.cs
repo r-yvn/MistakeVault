@@ -8,8 +8,10 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 // ---- Data layer ------------------------------------------------------------
-var url = builder.Configuration["Supabase:Url"]!;
-var key = builder.Configuration["Supabase:Key"]!;
+var url = builder.Configuration["Supabase:Url"];
+var key = builder.Configuration["Supabase:Key"];
+if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(key))
+    throw new InvalidOperationException("Supabase:Url and Supabase:Key must be configured in appsettings.Development.json, user-secrets, or environment variables.");
 var supabase = new Supabase.Client(url, key,
     new Supabase.SupabaseOptions { AutoConnectRealtime = false });
 await supabase.InitializeAsync();

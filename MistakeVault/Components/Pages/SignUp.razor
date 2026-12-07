@@ -49,7 +49,7 @@
 
             <div class="auth-actions">
                 <p class="auth-foot dark">Already have an account? <a href="login">Login Now</a></p>
-                <button type="submit" class="auth-btn purple" disabled="@busy">Sign Up</button>
+                <button type="submit" class="auth-btn purple" disabled="@busy">@(busy ? "Signing up..." : "Sign Up")</button>
             </div>
         </form>
     </section>
@@ -68,8 +68,22 @@
     {
         if (busy) return;
         busy = true;
-        error = await Auth.SignUpAsync(f);
-        busy = false;
-        if (error is null) Nav.NavigateTo("");
+        error = null;
+        try
+        {
+            error = await Auth.SignUpAsync(f);
+            if (error is null) Nav.NavigateTo("");
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
+                || ex.Message.Contains("23505", StringComparison.OrdinalIgnoreCase)
+                ? "That username or email is already registered."
+                : "Unable to create your account right now. Please try again.";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 }

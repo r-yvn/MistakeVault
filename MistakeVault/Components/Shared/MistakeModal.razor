@@ -124,7 +124,7 @@
             }
             <span class="spacer"></span>
             <button type="button" class="btn" @onclick="Close">Cancel</button>
-            <button type="button" class="btn primary" disabled="@busy" @onclick="Save">@(editing is null ? "Save Mistake" : "Save changes")</button>
+            <button type="button" class="btn primary" disabled="@busy" @onclick="Save">@(busy ? "Saving..." : (editing is null ? "Save Mistake" : "Save changes"))</button>
         </div>
     </div>
 }
@@ -241,10 +241,11 @@
         if (string.IsNullOrWhiteSpace(question)) { error = "Enter the mistake / question."; return; }
         if (string.IsNullOrWhiteSpace(answer)) { error = "Enter the correct answer / solution."; return; }
 
+        if (busy) return;
         busy = true;
-        if (pendingPhotoBytes is not null && pendingPhotoName is not null && Auth.User is not null)
+        try
         {
-            try
+            if (pendingPhotoBytes is not null && pendingPhotoName is not null && Auth.User is not null)
             {
                 photo = await Storage.UploadMistakePhotoAsync(
                     Auth.User.Id, pendingPhotoBytes, pendingPhotoName, pendingPhotoContentType ?? "image/png");
@@ -252,60 +253,87 @@
                 pendingPhotoName = null;
                 pendingPhotoContentType = null;
             }
-            catch (Exception ex)
+
+            var cid = courseId == NewId ? (await Vault.AddCourseAsync(newCourse)).Id : courseId;
+            var tid = topicId == NewId ? (await Vault.AddTopicAsync(cid, newTopic)).Id : topicId;
+
+            if (editing is null)
             {
-                busy = false;
-                error = $"Could not upload photo: {ex.Message}";
-                return;
+                await Vault.AddMistakeAsync(new Mistake
+                {
+                    CourseId = cid,
+                    TopicId = tid,
+                    ErrorType = errorType.Value,
+                    Source = source,
+                    QuestionText = question.Trim(),
+                    CorrectAnswer = answer.Trim(),
+                    Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
+                    PhotoUrl = photo
+                });
             }
-        }
-
-        var cid = courseId == NewId ? (await Vault.AddCourseAsync(newCourse)).Id : courseId;
-        var tid = topicId == NewId ? (await Vault.AddTopicAsync(cid, newTopic)).Id : topicId;
-
-        if (editing is null)
-        {
-            await Vault.AddMistakeAsync(new Mistake
+            else
             {
-                CourseId = cid,
-                TopicId = tid,
-                ErrorType = errorType.Value,
-                Source = source,
-                QuestionText = question.Trim(),
-                CorrectAnswer = answer.Trim(),
-                Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
-                PhotoUrl = photo
-            });
-        }
-        else
-        {
-            editing.CourseId = cid;
-            editing.TopicId = tid;
-            editing.ErrorType = errorType.Value;
-            editing.Source = source;
-            editing.QuestionText = question.Trim();
-            editing.CorrectAnswer = answer.Trim();
-            editing.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-            editing.PhotoUrl = photo;
-            await Vault.UpdateMistakeAsync(editing);
-        }
+                editing.CourseId = cid;
+                editing.TopicId = tid;
+                editing.ErrorType = errorType.Value;
+                editing.Source = source;
+                editing.QuestionText = question.Trim();
+                editing.CorrectAnswer = answer.Trim();
+                editing.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+                editing.PhotoUrl = photo;
+                await Vault.UpdateMistakeAsync(editing);
+            }
 
-        busy = false;
-        Close();
+            Close();
+        }
+        catch (Exception ex)
+        {
+            error = $"Could not save mistake: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task Delete()
     {
-        if (editing is null) return;
-        await Vault.DeleteMistakeAsync(editing.Id);
-        Close();
+        if (editing is null || busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            await Vault.DeleteMistakeAsync(editing.Id);
+            Close();
+        }
+        catch (Exception ex)
+        {
+            error = $"Could not delete mistake: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task Reopen()
     {
-        if (editing is null) return;
-        await Vault.ReopenAsync(editing);
-        Close();
+        if (editing is null || busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            await Vault.ReopenAsync(editing);
+            Close();
+        }
+        catch (Exception ex)
+        {
+            error = $"Could not reopen mistake: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     public void Dispose()

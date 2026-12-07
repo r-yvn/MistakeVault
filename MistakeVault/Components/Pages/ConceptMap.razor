@@ -1,4 +1,4 @@
-﻿@page "/map"
+@page "/map"
 @inherits DataPage
 
 <PageTitle>Concept Map - Mistake Vault</PageTitle>
@@ -233,7 +233,7 @@ else
 
     private int courseId;
     private int? selected, confirmTopicDelete;
-    private bool confirmCourseDelete, usedQuery;
+    private bool confirmCourseDelete, usedQuery, busy;
     private string newCourseName = "", newTopicName = "";
     private int linkTopic, linkPrereq;
     private string? courseError, topicError, linkError;
@@ -276,6 +276,7 @@ else
 
     private async Task AddCourse()
     {
+        if (busy) return;
         courseError = null;
         if (string.IsNullOrWhiteSpace(newCourseName))
         {
@@ -283,6 +284,7 @@ else
             return;
         }
 
+        busy = true;
         try
         {
             var c = await Vault.AddCourseAsync(newCourseName);
@@ -295,44 +297,117 @@ else
         {
             courseError = $"Could not add course: {ex.Message}";
         }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task DeleteCourse()
     {
-        await Vault.DeleteCourseAsync(courseId);
-        courseId = 0;
-        confirmCourseDelete = false;
-        await ReloadAsync();
+        if (busy) return;
+        busy = true;
+        courseError = null;
+        try
+        {
+            await Vault.DeleteCourseAsync(courseId);
+            courseId = 0;
+            confirmCourseDelete = false;
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            courseError = $"Could not delete course: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task AddTopic()
     {
+        if (busy) return;
         topicError = null;
         if (string.IsNullOrWhiteSpace(newTopicName)) { topicError = "Enter a topic name."; return; }
-        await Vault.AddTopicAsync(courseId, newTopicName);
-        newTopicName = "";
-        await ReloadAsync();
+        busy = true;
+        try
+        {
+            await Vault.AddTopicAsync(courseId, newTopicName);
+            newTopicName = "";
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            topicError = $"Could not add topic: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task DeleteTopic(Topic t)
     {
-        await Vault.DeleteTopicAsync(t.Id);
-        confirmTopicDelete = null;
-        if (selected == t.Id) selected = null;
-        await ReloadAsync();
+        if (busy) return;
+        busy = true;
+        topicError = null;
+        try
+        {
+            await Vault.DeleteTopicAsync(t.Id);
+            confirmTopicDelete = null;
+            if (selected == t.Id) selected = null;
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            topicError = $"Could not delete topic: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task AddLink()
     {
-        linkError = await Vault.AddPrerequisiteAsync(linkTopic, linkPrereq);
-        if (linkError is null) { linkTopic = linkPrereq = 0; }
-        await ReloadAsync();
+        if (busy) return;
+        busy = true;
+        linkError = null;
+        try
+        {
+            linkError = await Vault.AddPrerequisiteAsync(linkTopic, linkPrereq);
+            if (linkError is null) { linkTopic = linkPrereq = 0; }
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            linkError = $"Could not add link: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private async Task RemoveLink(int topicId, int prereqId)
     {
-        await Vault.RemovePrerequisiteAsync(topicId, prereqId);
-        await ReloadAsync();
+        if (busy) return;
+        busy = true;
+        linkError = null;
+        try
+        {
+            await Vault.RemovePrerequisiteAsync(topicId, prereqId);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            linkError = $"Could not remove link: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private void Build()

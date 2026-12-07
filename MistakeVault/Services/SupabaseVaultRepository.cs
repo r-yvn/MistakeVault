@@ -13,16 +13,18 @@ public class SupabaseVaultRepository(Supabase.Client db) : IVaultRepository
     public async Task<User?> GetUserByUsernameAsync(string username)
     {
         var res = await db.From<User>()
+            .Filter("username", Operator.ILike, username)
             .Where(u => u.DeletedAt == null)
             .Get();
 
         return res.Models.FirstOrDefault(u =>
             string.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase));
     }
-    
+
     public async Task<User?> GetUserByEmailAsync(string email)
     {
         var res = await db.From<User>()
+            .Filter("email", Operator.ILike, email)
             .Where(u => u.DeletedAt == null)
             .Get();
 

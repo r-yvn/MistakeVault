@@ -82,6 +82,10 @@ public partial class AuthState(IVaultRepository repo, ProtectedSessionStorage st
             return "Passwords do not match.";
         if (await repo.GetUserByUsernameAsync(f.Username) is not null)
             return "That username is already taken.";
+        if (await repo.GetUserByEmailAsync(f.Email) is not null)
+            return "That email is already registered.";
+        if (await repo.GetUserByEmailAsync(f.Email) is not null)
+            return "That email is already in use.";
 
         var user = await repo.AddUserAsync(new User
         {

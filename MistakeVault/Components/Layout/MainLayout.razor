@@ -21,6 +21,8 @@ else if (Auth.User is not null)
                 <div class="side-nick">@Auth.User.Nickname</div>
             </a>
 
+            <button type="button" class="side-add" @onclick="() => Ui.RequestAdd()">+ Add Mistake</button>
+
             <nav class="side-nav" aria-label="Primary">
                 <NavLink class="side-link" href="" Match="NavLinkMatch.All">Today's Review</NavLink>
                 <NavLink class="side-link" href="mistakes">All Mistakes</NavLink>
