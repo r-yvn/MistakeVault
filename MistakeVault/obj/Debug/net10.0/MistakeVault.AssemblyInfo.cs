@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("MistakeVault")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+579ca83b5512d32fa075a533f612c8a1e1850c66")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+6c1a6e33156da3a42a42235f12975e69e5aacd78")]
 [assembly: System.Reflection.AssemblyProductAttribute("MistakeVault")]
 [assembly: System.Reflection.AssemblyTitleAttribute("MistakeVault")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
