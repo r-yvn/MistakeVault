@@ -43,8 +43,12 @@
   .ok-text { color: var(--ok); font-weight: 500; }
   .grow { flex: 1; min-width: 160px; }
   :focus-visible { outline: 3px solid var(--amber-brand); outline-offset: 2px; }
+  h1:focus,
+  h1:focus-visible {
+    outline: none;
+  }
   .boot { display: grid; place-items: center; height: 100vh; color: var(--muted); }
-
+  
   /* ---------- Shell (matches the sidebar mockup) ---------- */
   .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
   .sidebar { background: var(--purple); color: #fff; padding: 1.25rem 1rem; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
