@@ -1,4 +1,3 @@
-@* TODO [SUPABASE]: Temporary inline SVG fallback avatar. When ProfileImageUrl is set (local wwwroot/images/profiles or Supabase Storage URL), renders the user's uploaded image. *@
 @if (!string.IsNullOrWhiteSpace(ImageUrl))
 {
     <img src="@ImageUrl" alt="Profile picture" class="avatar avatar-img" width="@Size" height="@Size" style="width:@(Size)px;height:@(Size)px;" />

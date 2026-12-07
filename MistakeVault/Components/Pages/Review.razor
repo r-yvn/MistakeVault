@@ -1,6 +1,7 @@
 @page "/"
 @page "/review"
 @inherits DataPage
+@inject UiState Ui
 
 <PageTitle>Today's Review - Mistake Vault</PageTitle>
 <h1>Today's Review</h1>
@@ -14,6 +15,7 @@ else if (snap.Mistakes.Count == 0)
     <section class="card empty">
         <h2>Your vault is empty</h2>
         <p>Log the questions you got wrong. Each one comes back here for review, starting tomorrow.</p>
+        <button type="button" class="btn primary" @onclick="() => Ui.RequestAdd()">+ Add Mistake</button>
     </section>
 }
 else if (queue.Count == 0)

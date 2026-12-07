@@ -1,15 +1,32 @@
+using Supabase.Postgrest.Attributes;
+using Supabase.Postgrest.Models;
+
 namespace MistakeVault.Models.Entities;
 
-// TODO [SUPABASE]: EDIT THIS FILE — Map to Supabase "review_logs" table; change UserId to Guid if using Supabase Auth.
-public class ReviewLog
+[Table("review_logs")]
+public class ReviewLog : BaseModel
 {
+    [PrimaryKey("id", false)]
     public int Id { get; set; }
+
+    [Column("user_id")]
     public int UserId { get; set; }
+
+    [Column("mistake_id")]
     public int MistakeId { get; set; }
+
+    [Column("reviewed_at")]
     public DateTime ReviewedAt { get; set; } = DateTime.UtcNow;
+
+    [Column("correct")]
     public bool Correct { get; set; }
+
+    [Column("stage_after")]
     public int StageAfter { get; set; }
 
-    // Navigation properties
+    [Column("deleted_at")]
+    public DateTime? DeletedAt { get; set; }
+
+    // Navigation properties (ignored by PostgREST)
     public Mistake? Mistake { get; set; }
 }

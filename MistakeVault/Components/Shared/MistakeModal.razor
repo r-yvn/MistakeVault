@@ -1,6 +1,8 @@
 @implements IDisposable
 @inject UiState Ui
 @inject VaultService Vault
+@inject AuthState Auth
+@inject SupabaseStorageService Storage
 
 @if (visible && snap is not null)
 {
@@ -129,7 +131,7 @@
 
 @code {
     private const int NewId = -1;
-    private const long MaxPhotoBytes = 2_000_000;
+    private const long MaxPhotoBytes = 5_000_000;
 
     private bool visible, busy, showMore, confirmDelete;
     private VaultSnapshot? snap;
@@ -140,7 +142,8 @@
     private ErrorType? errorType;
     private MistakeSource? source;
     private string question = "", answer = "", note = "";
-    private string? photo, error;
+    private string? photo, error, pendingPhotoName, pendingPhotoContentType;
+    private byte[]? pendingPhotoBytes;
 
     protected override void OnInitialized()
     {
@@ -160,6 +163,9 @@
         busy = false;
         fileKey++;
         newCourse = newTopic = "";
+        pendingPhotoBytes = null;
+        pendingPhotoName = null;
+        pendingPhotoContentType = null;
 
         if (m is null)
         {
@@ -202,20 +208,24 @@
         var file = e.File;
         if (file.Size > MaxPhotoBytes)
         {
-            error = "That photo is over 2 MB. Choose a smaller one.";
+            error = "That photo is over 5 MB. Choose a smaller one.";
             return;
         }
         using var stream = file.OpenReadStream(MaxPhotoBytes);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
-        // TODO [SUPABASE]: EDIT THIS — Replace base64 data URL with an upload to Supabase Storage
-        // and store the returned public/signed URL in PhotoUrl.
-        photo = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+        pendingPhotoBytes = ms.ToArray();
+        pendingPhotoName = file.Name;
+        pendingPhotoContentType = file.ContentType;
+        photo = $"data:{file.ContentType};base64,{Convert.ToBase64String(pendingPhotoBytes)}";
     }
 
     private void RemovePhoto()
     {
         photo = null;
+        pendingPhotoBytes = null;
+        pendingPhotoName = null;
+        pendingPhotoContentType = null;
         fileKey++;
     }
 
@@ -232,6 +242,24 @@
         if (string.IsNullOrWhiteSpace(answer)) { error = "Enter the correct answer / solution."; return; }
 
         busy = true;
+        if (pendingPhotoBytes is not null && pendingPhotoName is not null && Auth.User is not null)
+        {
+            try
+            {
+                photo = await Storage.UploadMistakePhotoAsync(
+                    Auth.User.Id, pendingPhotoBytes, pendingPhotoName, pendingPhotoContentType ?? "image/png");
+                pendingPhotoBytes = null;
+                pendingPhotoName = null;
+                pendingPhotoContentType = null;
+            }
+            catch (Exception ex)
+            {
+                busy = false;
+                error = $"Could not upload photo: {ex.Message}";
+                return;
+            }
+        }
+
         var cid = courseId == NewId ? (await Vault.AddCourseAsync(newCourse)).Id : courseId;
         var tid = topicId == NewId ? (await Vault.AddTopicAsync(cid, newTopic)).Id : topicId;
 

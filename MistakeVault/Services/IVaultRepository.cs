@@ -3,15 +3,14 @@ using MistakeVault.Models.Entities;
 namespace MistakeVault.Services;
 
 /// <summary>
-/// The only seam between the app and its storage. Implement this in a new SupabaseVaultRepository
-/// (using supabase-csharp or EF Core + Npgsql) to connect Supabase, then swap the registration in Program.cs.
+/// The only seam between the app and its storage, backed by <see cref="SupabaseVaultRepository"/>.
 /// Every read is scoped to one student (userId); students never see each other's data.
-/// TODO [SUPABASE]: EDIT THIS FILE if using Supabase Auth (auth.users) — update userId parameters from int to Guid.
 /// </summary>
 public interface IVaultRepository
 {
     // Accounts
     Task<User?> GetUserByUsernameAsync(string username);
+    Task<User?> GetUserByEmailAsync(string email);
     Task<User?> GetUserByIdAsync(int id);
     Task<User> AddUserAsync(User user);
     Task UpdateUserAsync(User user);

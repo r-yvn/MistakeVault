@@ -4,8 +4,7 @@ using System.Security.Cryptography;
 namespace MistakeVault.Services;
 
 /// <summary>
-/// TODO [SUPABASE]: DELETE THIS FILE if using Supabase Auth (Supabase handles password hashing and verification server-side).
-/// Salted PBKDF2 hashing for the temporary in-memory auth prototype. Passwords are never stored in plain text.
+/// Salted PBKDF2 hashing for student passwords stored in the Supabase users table. Passwords are never stored in plain text.
 /// </summary>
 public static class Passwords
 {

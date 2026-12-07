@@ -1,7 +1,7 @@
 @page "/profile"
 @inherits DataPage
 @inject AuthState Auth
-@inject IWebHostEnvironment Env
+@inject SupabaseStorageService Storage
 
 <PageTitle>Profile - Mistake Vault</PageTitle>
 <h1>Profile</h1>
@@ -86,7 +86,7 @@ else
 @code {
     private const long MaxProfileImageBytes = 2_000_000;
     private string nick = "", level = "", email = "", phone = "";
-    private string? error, pendingImagePreview, pendingImageExt;
+    private string? error, pendingImagePreview, pendingImageName, pendingImageContentType;
     private byte[]? pendingImageBytes;
     private bool saved;
     private int longest, current, mastered;
@@ -133,7 +133,8 @@ else
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
         pendingImageBytes = ms.ToArray();
-        pendingImageExt = ext;
+        pendingImageName = file.Name;
+        pendingImageContentType = file.ContentType;
         pendingImagePreview = $"data:{file.ContentType};base64,{Convert.ToBase64String(pendingImageBytes)}";
     }
 
@@ -145,19 +146,22 @@ else
         if (!AuthState.IsValidEmail(email.Trim())) { error = "Enter a valid email address."; return; }
 
         var u = Auth.User!;
-        if (pendingImageBytes is not null && pendingImageExt is not null)
+        if (pendingImageBytes is not null && pendingImageName is not null)
         {
-            // TODO [SUPABASE]: EDIT THIS — Upload to Supabase Storage bucket instead of wwwroot/images/profiles.
-            var dir = Path.Combine(Env.WebRootPath, "images", "profiles");
-            Directory.CreateDirectory(dir);
-            var fileName = $"{u.Id}_{Guid.NewGuid():N}{pendingImageExt}";
-            var fullPath = Path.Combine(dir, fileName);
-            await File.WriteAllBytesAsync(fullPath, pendingImageBytes);
-
-            u.ProfileImageUrl = $"images/profiles/{fileName}";
-            pendingImageBytes = null;
-            pendingImageExt = null;
-            pendingImagePreview = null;
+            try
+            {
+                u.ProfileImageUrl = await Storage.UploadProfileImageAsync(
+                    u.Id, pendingImageBytes, pendingImageName, pendingImageContentType ?? "image/png");
+                pendingImageBytes = null;
+                pendingImageName = null;
+                pendingImageContentType = null;
+                pendingImagePreview = null;
+            }
+            catch (Exception ex)
+            {
+                error = $"Could not upload profile image: {ex.Message}";
+                return;
+            }
         }
 
         u.Nickname = nick.Trim();

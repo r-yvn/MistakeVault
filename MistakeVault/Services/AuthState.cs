@@ -16,11 +16,8 @@ public class SignUpForm
 }
 
 /// <summary>
-/// TODO [SUPABASE]: EDIT THIS FILE — Prototype session-storage auth.
-/// Once Supabase is connected, replace LoginAsync, SignUpAsync, LogoutAsync, and InitializeAsync
-/// with Supabase Auth (Supabase.Client.Auth) calls, and remove Passwords.cs usage.
 /// The signed-in student for this browser tab. The user id is kept in encrypted session storage so a page
-/// refresh keeps you signed in.
+/// refresh keeps you signed in, backed by the Supabase users table via <see cref="IVaultRepository"/>.
 /// </summary>
 public partial class AuthState(IVaultRepository repo, ProtectedSessionStorage storage)
 {

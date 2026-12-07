@@ -21,7 +21,6 @@ public class VaultSnapshot
 
 /// <summary>
 /// The "helper" in the notebook-and-helper picture: reads the repository for the signed-in student and applies the rules.
-/// TODO [SUPABASE]: EDIT THIS FILE if using Supabase Auth — update Uid from int to Guid to match auth.users.id.
 /// </summary>
 public class VaultService(IVaultRepository repo, AuthState auth)
 {
