@@ -13,12 +13,20 @@ builder.Services.AddRazorComponents()
 // Everything the UI needs goes through IVaultRepository. Today it is an
 // in-memory store with a seeded demo student. To connect Supabase,
 // implement IVaultRepository with Supabase/Npgsql and swap this registration.
+var url = builder.Configuration["Supabase:Url"]!;
+var key = builder.Configuration["Supabase:Key"]!;
+var supabase = new Supabase.Client(url, key,
+    new Supabase.SupabaseOptions { AutoConnectRealtime = false });
+await supabase.InitializeAsync();
+builder.Services.AddSingleton(supabase);
 builder.Services.AddSingleton<IVaultRepository, InMemoryVaultRepository>();
-
+builder.Services.AddScoped<SupabaseStorageService>();
 // Per-browser-tab services (one set per Blazor circuit).
 builder.Services.AddScoped<AuthState>();
 builder.Services.AddScoped<VaultService>();
 builder.Services.AddScoped<UiState>();
+
+
 
 var app = builder.Build();
 
